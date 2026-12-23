@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="SCUBA 투어 책임동의서">
+  <rect width="64" height="64" rx="12" fill="#0a3149"/>
+  <circle cx="32" cy="27" r="13.5" fill="none" stroke="#3bbad6" stroke-width="3.2"/>
+  <path d="M25.5 27.4l4.6 4.8 8.6-9.6" fill="none" stroke="#ffffff" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M4 50c5-3.4 10-3.4 15 0s10 3.4 15 0 10-3.4 15 0 10 3.4 15 0" fill="none" stroke="#3bbad6" stroke-width="2.6" stroke-linecap="round"/>
+  <path d="M4 57c5-3 10-3 15 0s10 3 15 0 10-3 15 0 10 3 15 0" fill="none" stroke="#179fbe" stroke-width="2" stroke-linecap="round" opacity=".7"/>
+</svg>
