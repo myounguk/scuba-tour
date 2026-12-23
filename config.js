@@ -12,5 +12,5 @@
  *    비워 두면 서버로 전송하지 않고 "데모(미리보기) 모드"로만 동작합니다.
  * ───────────────────────────────────────────────────────────── */
 window.APP_CONFIG = {
-  APPS_SCRIPT_URL: ""
+  APPS_SCRIPT_URL: "https://script.google.com/macros/s/AKfycbxwy407m7UfejYpJKTl1j72zsgENQMB6V8HxlYP721epEXrwv6SxBBqUiYBr9MpvNZl/exec"
 };
