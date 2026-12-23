@@ -1,8 +1,10 @@
 /* ═══════════════════════════════════════════════════════════════
-   스쿠버홀릭 제주 · SCUBA 투어 책임동의서 3종 (v1.0)
+   스쿠버홀릭 제주 · SCUBA 투어 책임동의서 3종 (v1.1)
    - 4단계 위저드: ① 기본정보 & 투어 설정 → ② 일반 면책 → ③ 장비 대여 → ④ 선박 면책
+   - 한국어 | EN 전환 (?lang=en 자동 시작, i18n.js) — localStorage 미사용
    - 시트 전송: config.js 의 window.APP_CONFIG.APPS_SCRIPT_URL (비어 있으면 데모 모드)
    - 제출된 개인정보는 localStorage/sessionStorage 등에 저장하지 않습니다.
+   - 전송 JSON 키·형식은 한국어/영문 모드 완전 동일 (Google 시트 구조 무변경)
    ═══════════════════════════════════════════════════════════════ */
 (function () {
   'use strict';
@@ -11,28 +13,81 @@
   var CONFIG = (window.APP_CONFIG && typeof window.APP_CONFIG === 'object') ? window.APP_CONFIG : {};
   var APPS_SCRIPT_URL = typeof CONFIG.APPS_SCRIPT_URL === 'string' ? CONFIG.APPS_SCRIPT_URL.trim() : '';
   var IS_LIVE = /^https:\/\/script\.google\.com\//.test(APPS_SCRIPT_URL);
-  var CONSENTS = (window.TOUR_CONSENTS && typeof window.TOUR_CONSENTS === 'object') ? window.TOUR_CONSENTS : null;
+  var CONSENTS_KO = (window.TOUR_CONSENTS && typeof window.TOUR_CONSENTS === 'object') ? window.TOUR_CONSENTS : null;
+  var CONSENTS_EN = (window.TOUR_CONSENTS_EN && typeof window.TOUR_CONSENTS_EN === 'object') ? window.TOUR_CONSENTS_EN : null;
 
   /* ───────────── Constants ───────────── */
-  var APP_VERSION = '1.0.0';
+  var APP_VERSION = '1.1.0';
   var TOTAL_STEPS = 4;
   var REQUEST_TIMEOUT_MS = 30000;
-
-  var INSTRUCTOR = '이명욱';
-  var CENTER = '스쿠버홀릭';
-
-  var STEP_LONG = [
-    '기본정보 & 투어 설정',
-    'SCUBA 일반 면책 및 위험 고지(가이드)',
-    'SCUBA 장비 대여 동의서',
-    'SCUBA 선박 여행 책임 면제'
-  ];
+  var FORM_NAME = 'SCUBA 투어 책임동의서 + 동의서 3종 (기밀사항)';
 
   var GENERAL_CLAUSE_COUNT = 15;
   var EQUIPMENT_CLAUSE_COUNT = 9;
   var BOAT_CLAUSE_COUNT = 4;
 
-  var RENTAL_ITEMS = ['BCD', '호흡기(레귤레이터)', '슈트', '오리발·마스크·스노클', '다이브 컴퓨터', '기타'];
+  /* ───────────── i18n (한국어 / English) ─────────────
+     · 언어는 URL 쿼리(?lang=en)로만 정해집니다. (localStorage/sessionStorage 미사용)
+     · 기본은 한국어, ?lang=en 이면 첫 화면부터 영문으로 시작합니다. */
+  var I18N = (window.TOUR_I18N && typeof window.TOUR_I18N === 'object') ? window.TOUR_I18N : {};
+
+  function detectLang() {
+    var q = '';
+    try { q = new URLSearchParams(window.location.search || '').get('lang') || ''; } catch (e) { q = ''; }
+    if (!q) {
+      var m = /[?&]lang=([^&#]*)/i.exec(window.location.search || '');
+      q = m ? decodeURIComponent(m[1]) : '';
+    }
+    return /^en/i.test(q) ? 'en' : 'ko';
+  }
+
+  var LANG = detectLang();
+
+  function dict() { return (I18N[LANG] && typeof I18N[LANG] === 'object') ? I18N[LANG] : {}; }
+  function t(key, vars) {
+    var s = dict()[key];
+    if (s === undefined || s === null) s = (I18N.ko && I18N.ko[key] !== undefined) ? I18N.ko[key] : key;
+    s = String(s);
+    if (vars) {
+      s = s.replace(/\{(\w+)\}/g, function (m, k) {
+        return (vars[k] !== undefined && vars[k] !== null) ? String(vars[k]) : m;
+      });
+    }
+    return s;
+  }
+  function langVal(key) {
+    var box = I18N[key];
+    if (box && box[LANG] !== undefined) return box[LANG];
+    if (box && box.ko !== undefined) return box.ko;
+    return undefined;
+  }
+  function langDef(key) {
+    var d = (I18N.defaults && I18N.defaults[LANG]) || {};
+    return d[key];
+  }
+
+  /* 언어에 따라 바뀌는 값 (setLang 때마다 갱신) */
+  var INSTRUCTOR = '';
+  var CENTER = '';
+  var STEP_LONG = [];
+  var RENTAL_ITEMS = [];
+  var FILL_EMPTY = {};
+  var IDENTITY_LABELS = {};
+  var CONSENTS = null;
+
+  function refreshLangConstants() {
+    INSTRUCTOR = langDef('instructor') || '이명욱';
+    CENTER = langDef('center') || '스쿠버홀릭';
+    STEP_LONG = langVal('stepLong') || [];
+    RENTAL_ITEMS = langVal('rentalItems') || [];
+    IDENTITY_LABELS = langVal('identityLabels') || {};
+    FILL_EMPTY = {};
+    var fe = langVal('fillEmpty') || {};
+    Object.keys(fe).forEach(function (k) { FILL_EMPTY[k] = fe[k]; });
+    FILL_EMPTY.instructor = INSTRUCTOR;
+    FILL_EMPTY.center = CENTER;
+    CONSENTS = (LANG === 'en' && CONSENTS_EN) ? CONSENTS_EN : CONSENTS_KO;
+  }
 
   var FIELD_ORDER = [
     'nameKo', 'nameEn', 'birthDate', 'phone', 'email',
@@ -61,12 +116,6 @@
     startYear: 'diveStartYear', years: 'diveYears', dives: 'diveCount', maxDepth: 'diveMaxDepth',
     instructor: null, center: null,
     tourDate: 'tourDate', boat: 'boatName', captain: 'captainName'
-  };
-  var FILL_EMPTY = {
-    name: '(1단계 성명)', agency: '(1단계 교육기관)', level: '(1단계 자격등급)', certNumber: '(1단계 자격번호)',
-    startYear: '(1단계 시작연도)', years: '(자동 계산)', dives: '(1단계 횟수)', maxDepth: '(1단계 최대수심)',
-    instructor: INSTRUCTOR, center: CENTER,
-    tourDate: '(1단계 투어일자)', boat: '(1단계 선박명)', captain: '(1단계 선장)'
   };
   var TOKEN_RE = /\{(name|agency|level|certNumber|startYear|years|dives|maxDepth|instructor|center|tourDate|boat|captain)\}/g;
 
@@ -259,6 +308,22 @@
     return true;
   }
 
+  /* 영문 모드: 해외 번호도 받을 수 있게 '+'·공백·하이픈·괄호를 허용하고 자동 하이픈은 넣지 않습니다. */
+  function formatPhoneEn(raw) {
+    var s = String(raw || '').trim();
+    var plus = s.charAt(0) === '+';
+    var rest = (plus ? s.slice(1) : s).replace(/[^\d\s\-().]/g, '').replace(/\s+/g, ' ');
+    return ((plus ? '+' : '') + rest).slice(0, 20).trim();
+  }
+
+  function validPhoneDigitsEn(d) {
+    return d.length >= 7 && d.length <= 15;
+  }
+
+  function payloadPhone(raw) {
+    return LANG === 'en' ? formatPhoneEn(raw) : formatPhone(raw);
+  }
+
   /* ───────────── Elements ───────────── */
   var els = {
     app: $('app'),
@@ -329,116 +394,118 @@
   var validators = {
     nameKo: function (v) {
       v = v.trim();
-      if (!v) return '성명(한글)을 입력해 주세요.';
-      if (v.length < 2) return '성명을 정확히 입력해 주세요.';
-      if (!/^[가-힣A-Za-z\s·.-]+$/.test(v)) return '성명(한글)은 한글 또는 영문으로 입력해 주세요.';
+      if (!v) return t('err.nameKo.empty');
+      if (v.length < 2) return t('err.nameKo.short');
+      if (!/^[가-힣A-Za-z\s·.-]+$/.test(v)) return t('err.nameKo.chars');
       return '';
     },
     nameEn: function (v) {
       v = v.trim();
-      if (!v) return '영문 성명을 입력해 주세요.';
-      if (!/^[A-Za-z][A-Za-z .'-]*$/.test(v)) return '영문 성명은 영문으로 입력해 주세요. (예: Hong Gil Dong)';
+      if (!v) return t('err.nameEn.empty');
+      if (!/^[A-Za-z][A-Za-z .'-]*$/.test(v)) return t('err.nameEn.chars');
       return '';
     },
     birthDate: function (v) {
-      if (!v) return '생년월일을 선택해 주세요.';
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) return '생년월일 형식이 올바르지 않습니다.';
+      if (!v) return t('err.birthDate.empty');
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) return t('err.birthDate.fmt');
       var d = new Date(v + 'T00:00:00');
-      if (isNaN(d.getTime())) return '생년월일을 다시 확인해 주세요.';
-      if (v > todaySeoul()) return '생년월일은 오늘 이후일 수 없습니다.';
-      if (v < '1900-01-01') return '생년월일을 다시 확인해 주세요.';
+      if (isNaN(d.getTime())) return t('err.birthDate.invalid');
+      if (v > todaySeoul()) return t('err.birthDate.future');
+      if (v < '1900-01-01') return t('err.birthDate.invalid');
       return '';
     },
     phone: function (v) {
       var d = digits(v);
-      if (!d) return '연락처를 입력해 주세요.';
-      if (!validPhoneDigits(d)) return '연락처를 정확히 입력해 주세요. (예: 010-1234-5678)';
+      if (!d) return t('err.phone.empty');
+      if (LANG === 'en') return validPhoneDigitsEn(d) ? '' : t('err.phone.invalid');
+      if (!validPhoneDigits(d)) return t('err.phone.invalid');
       return '';
     },
     email: function (v) {
       v = v.trim();
-      if (!v) return '이메일을 입력해 주세요.';
-      if (!/^[^\s@]+@[^\s@]+\.[A-Za-z]{2,}$/.test(v)) return '이메일 형식을 확인해 주세요. (예: name@example.com)';
+      if (!v) return t('err.email.empty');
+      if (!/^[^\s@]+@[^\s@]+\.[A-Za-z]{2,}$/.test(v)) return t('err.email.fmt');
       return '';
     },
     emergencyName: function (v) {
-      if (!v.trim()) return '비상연락처 성명을 입력해 주세요.';
+      if (!v.trim()) return t('err.emergencyName.empty');
       return '';
     },
     emergencyRelation: function (v) {
-      if (!v.trim()) return '비상연락처와의 관계를 입력해 주세요.';
+      if (!v.trim()) return t('err.emergencyRelation.empty');
       return '';
     },
     emergencyPhone: function (v) {
       var d = digits(v);
-      if (!d) return '비상연락처 전화를 입력해 주세요.';
-      if (!validPhoneDigits(d)) return '비상연락처 전화를 정확히 입력해 주세요. (예: 010-1234-5678)';
+      if (!d) return t('err.emergencyPhone.empty');
+      if (LANG === 'en') return validPhoneDigitsEn(d) ? '' : t('err.emergencyPhone.invalid');
+      if (!validPhoneDigits(d)) return t('err.emergencyPhone.invalid');
       return '';
     },
     certOrg: function (v) {
       v = v.trim();
-      if (!v) return '교육기관을 입력해 주세요. (예: PADI, SSI, CMAS)';
-      if (v.length < 2) return '교육기관명을 정확히 입력해 주세요.';
+      if (!v) return t('err.certOrg.empty');
+      if (v.length < 2) return t('err.certOrg.short');
       return '';
     },
     certLevel: function (v) {
       v = v.trim();
-      if (!v) return '자격등급을 입력해 주세요. (예: Open Water Diver)';
+      if (!v) return t('err.certLevel.empty');
       return '';
     },
     certNumber: function (v) {
       v = v.trim();
-      if (!v) return '자격번호를 입력해 주세요.';
-      if (!/^[A-Za-z0-9][A-Za-z0-9 -]*$/.test(v) || v.length < 2) return '자격번호를 영문·숫자로 정확히 입력해 주세요.';
+      if (!v) return t('err.certNumber.empty');
+      if (!/^[A-Za-z0-9][A-Za-z0-9 -]*$/.test(v) || v.length < 2) return t('err.certNumber.invalid');
       return '';
     },
     diveStartYear: function (v) {
       v = String(v).trim();
-      if (!v) return '다이빙 시작 연도를 입력해 주세요. (예: 2020)';
-      if (!/^\d{4}$/.test(v)) return '다이빙 시작 연도를 4자리 숫자로 입력해 주세요.';
+      if (!v) return t('err.diveStartYear.empty');
+      if (!/^\d{4}$/.test(v)) return t('err.diveStartYear.fmt');
       var y = Number(v);
-      if (y < 1950) return '다이빙 시작 연도를 다시 확인해 주세요.';
+      if (y < 1950) return t('err.diveStartYear.range');
       var ty = tourYear();
-      if (y > ty) return '다이빙 시작 연도는 투어 연도(' + ty + ') 이후일 수 없습니다.';
+      if (y > ty) return t('err.diveStartYear.afterTour', { ty: ty });
       return '';
     },
     diveYears: function (v) {
       v = String(v).trim();
-      if (!v) return '다이빙 경력이 자동 계산되지 않았습니다. 시작 연도와 투어 일자를 확인해 주세요.';
+      if (!v) return t('err.diveYears.empty');
       var n = Number(v);
-      if (!isFinite(n) || n < 1 || n > 80) return '다이빙 경력을 1~80년 사이로 확인해 주세요.';
+      if (!isFinite(n) || n < 1 || n > 80) return t('err.diveYears.range');
       return '';
     },
     diveCount: function (v) {
       var s = String(v).trim();
-      if (s === '') return '총 다이빙 횟수를 입력해 주세요.';
+      if (s === '') return t('err.diveCount.empty');
       var n = Number(s);
-      if (!isFinite(n) || n < 0 || n > 20000 || Math.floor(n) !== n) return '총 다이빙 횟수를 0~20000 사이 정수로 입력해 주세요.';
+      if (!isFinite(n) || n < 0 || n > 20000 || Math.floor(n) !== n) return t('err.diveCount.range');
       return '';
     },
     diveMaxDepth: function (v) {
       var s = String(v).trim();
-      if (s === '') return '최대 수심을 입력해 주세요.';
+      if (s === '') return t('err.diveMaxDepth.empty');
       var n = Number(s);
-      if (!isFinite(n) || n < 0 || n > 150) return '최대 수심을 0~150m 사이 숫자로 입력해 주세요.';
+      if (!isFinite(n) || n < 0 || n > 150) return t('err.diveMaxDepth.range');
       return '';
     },
     tourDate: function (v) {
-      if (!v) return '투어 일자를 선택해 주세요.';
-      if (!validDateStr(v)) return '투어 일자 형식이 올바르지 않습니다.';
-      if (!validTourDate(v)) return '투어 일자를 다시 확인해 주세요. (2000년 이후 ~ 3년 이내)';
+      if (!v) return t('err.tourDate.empty');
+      if (!validDateStr(v)) return t('err.tourDate.fmt');
+      if (!validTourDate(v)) return t('err.tourDate.range');
       return '';
     },
     boatName: function (v) {
-      if (!v.trim()) return '선박명을 입력해 주세요.';
+      if (!v.trim()) return t('err.boatName.empty');
       return '';
     },
     captainName: function (v) {
-      if (!v.trim()) return '선장 성명을 입력해 주세요.';
+      if (!v.trim()) return t('err.captainName.empty');
       return '';
     },
     privacyConsent: function () {
-      return els.privacyConsent.checked ? '' : '개인정보 수집·이용에 동의해 주세요.';
+      return els.privacyConsent.checked ? '' : t('err.privacyConsent');
     }
   };
 
@@ -473,7 +540,7 @@
       els.errorSummaryList.textContent = '';
       return;
     }
-    els.errorSummaryTitle.textContent = '확인이 필요한 항목이 ' + keys.length + '개 있습니다.';
+    els.errorSummaryTitle.textContent = t('err.summaryCount', { n: keys.length });
     els.errorSummaryList.textContent = '';
     keys.forEach(function (k) {
       var li = document.createElement('li');
@@ -552,6 +619,9 @@
   function fillValue(key) {
     if (key === 'instructor') return INSTRUCTOR;
     if (key === 'center') return CENTER;
+    if (key === 'name' && LANG === 'en') {
+      return String(getValue('nameEn') || getValue('nameKo') || '').trim();
+    }
     var src = FILL_SOURCES[key];
     if (!src) return '';
     return String(getValue(src) || '').trim();
@@ -562,7 +632,7 @@
       var key = el.getAttribute('data-fill');
       var val = fillValue(key);
       if (!val) {
-        el.textContent = FILL_EMPTY[key] || '(미입력)';
+        el.textContent = FILL_EMPTY[key] || t('fill.notEntered');
         el.classList.add('is-empty');
       } else {
         el.textContent = val;
@@ -571,7 +641,7 @@
     });
     if (els.minorHint) {
       if (state.minor) {
-        els.minorHint.textContent = '생년월일 기준 만 18세 미만(미성년자)입니다 — 2~4단계 동의서에 보호자 성명·서명이 필요합니다.';
+        els.minorHint.textContent = t('minor.hint');
         els.minorHint.hidden = false;
       } else {
         els.minorHint.hidden = true;
@@ -588,7 +658,7 @@
         parent.appendChild(h('span', {
           class: 'fill-token' + (val ? '' : ' is-empty'),
           dataset: { fill: part },
-          text: val || FILL_EMPTY[part] || '(미입력)'
+          text: val || FILL_EMPTY[part] || t('fill.notEntered')
         }));
       } else {
         parent.appendChild(document.createTextNode(part));
@@ -603,8 +673,9 @@
   }
 
   function newTokenValues(p) {
+    var nameVal = (LANG === 'en') ? (p.nameEn || p.nameKo) : p.nameKo;
     return {
-      name: p.nameKo, agency: p.certOrg, level: p.certLevel, certNumber: p.certNumber,
+      name: nameVal, agency: p.certOrg, level: p.certLevel, certNumber: p.certNumber,
       startYear: String(p.diveStartYear), years: String(p.diveYears), dives: String(p.diveCount), maxDepth: String(p.diveMaxDepth),
       instructor: INSTRUCTOR, center: CENTER,
       tourDate: p.tourDate, boat: p.boatName, captain: p.captainName
@@ -740,9 +811,9 @@
 
   function makeSignCard(opts) {
     /* opts: { padKey, title, reuseFrom, reuseLabel, required } */
-    var canvas = h('canvas', { class: 'sign-canvas', 'aria-label': opts.title + ' 서명란' });
-    var placeholder = h('span', { class: 'sign-placeholder', text: '여기에 손가락 또는 Apple Pencil로 서명해 주세요' });
-    var stateEl = h('span', { class: 'pad-state', text: '아직 서명 전' });
+    var canvas = h('canvas', { class: 'sign-canvas', 'aria-label': t('sign.canvasAria', { title: opts.title }) });
+    var placeholder = h('span', { class: 'sign-placeholder', text: t('sign.placeholder') });
+    var stateEl = h('span', { class: 'pad-state', text: t('sign.stateEmpty') });
     var errEl = h('p', { class: 'field-error js-err', role: 'alert', hidden: true });
 
     var actions = [];
@@ -751,10 +822,10 @@
         type: 'button',
         class: 'btn-mini btn-reuse',
         dataset: { reuseFrom: opts.reuseFrom },
-        text: opts.reuseLabel || '2단계 서명 그대로 불러오기'
+        text: opts.reuseLabel || t('sign.reuseDefault')
       }));
     }
-    actions.push(h('button', { type: 'button', class: 'btn-mini', dataset: { signClear: opts.padKey }, text: '다시 지우기' }));
+    actions.push(h('button', { type: 'button', class: 'btn-mini', dataset: { signClear: opts.padKey }, text: t('sign.clear') }));
 
     var card = h('div', { class: 'sign-card', dataset: { pad: opts.padKey } },
       h('div', { class: 'sign-head' },
@@ -769,7 +840,7 @@
     var pad = createPad(canvas);
     pad.onChange = function () {
       placeholder.hidden = pad.hasInk;
-      stateEl.textContent = pad.hasInk ? '서명됨' : '아직 서명 전';
+      stateEl.textContent = pad.hasInk ? t('sign.stateSigned') : t('sign.stateEmpty');
       stateEl.classList.toggle('is-signed', pad.hasInk);
       if (pad.hasInk) {
         errEl.hidden = true;
@@ -793,7 +864,7 @@
       var src = state.pads[btn.getAttribute('data-reuse-from')];
       var ok = !!(src && src.hasInk);
       btn.disabled = !ok;
-      btn.title = ok ? '2단계에서 서명한 그대로 불러옵니다.' : '2단계에서 먼저 서명해 주세요.';
+      btn.title = ok ? t('sign.reuseTitleOk') : t('sign.reuseTitleNo');
     });
   }
 
@@ -867,15 +938,9 @@
     var body = h('div', { class: 'consent-item-text' });
     body.appendChild(h('span', { class: 'clause-num', text: String(index + 1) }));
     tokenizeInto(body, text);
-    var row = makeAgreeRow(id, '', { label: agreeLabel || '위 조항에 동의합니다.' });
+    var row = makeAgreeRow(id, '', { label: agreeLabel || t('agree.label') });
     return h('div', { class: 'consent-item', dataset: { clause: id } }, body, row);
   }
-
-  var IDENTITY_LABELS = {
-    name: '참가자', agency: '교육기관', level: '자격등급', certNumber: '자격번호',
-    startYear: '시작연도', years: '경력', dives: '다이빙', maxDepth: '최대수심',
-    instructor: '강사', center: '센터', tourDate: '투어일자', boat: '선박', captain: '선장'
-  };
 
   function makeIdentityStrip(keys) {
     var strip = h('div', { class: 'doc-identity' });
@@ -891,24 +956,24 @@
       class: 'input guardian-name-input',
       id: 'guardian-' + docKey,
       maxlength: '30',
-      placeholder: '보호자 성명',
+      placeholder: t('guardian.namePlaceholder'),
       autocomplete: 'off',
       dataset: { guardianName: docKey }
     });
     var wrap = h('div', { class: 'guardian-block', dataset: { guardian: docKey }, hidden: true },
       h('div', { class: 'notice notice-guardian' },
-        h('strong', { text: '미성년자(만 18세 미만) — 보호자 성명·서명이 필요합니다.' }),
-        h('span', { text: '1단계 생년월일 기준으로 자동 표시되었습니다. 모든 동의서에 동일하게 적용됩니다.' })
+        h('strong', { text: t('guardian.blockTitle') }),
+        h('span', { text: t('guardian.blockNote') })
       ),
       h('div', { class: 'field' },
-        h('label', { class: 'field-label', for: 'guardian-' + docKey }, '보호자 성명', h('span', { class: 'req', text: '*' })),
+        h('label', { class: 'field-label', for: 'guardian-' + docKey }, t('guardian.nameLabel'), h('span', { class: 'req', text: '*' })),
         input
       ),
       makeSignCard({
         padKey: docKey + ':guardian',
-        title: '보호자 서명',
+        title: t('guardian.signTitle'),
         reuseFrom: docKey === 'general' ? null : 'general:guardian',
-        reuseLabel: '2단계 보호자 서명 그대로 불러오기'
+        reuseLabel: t('guardian.reuseLabel')
       })
     );
     input.addEventListener('input', function () {
@@ -934,9 +999,9 @@
     });
     input.value = todaySeoul();
     return h('div', { class: 'field date-field' },
-      h('label', { class: 'field-label', for: docKey + 'Date' }, label || '서명 날짜', h('span', { class: 'req', text: '*' })),
+      h('label', { class: 'field-label', for: docKey + 'Date' }, label || t('date.label'), h('span', { class: 'req', text: '*' })),
       input,
-      h('p', { class: 'field-hint', text: '오늘 날짜가 자동으로 입력됩니다. 실제 서명 날짜로 수정할 수 있습니다.' }),
+      h('p', { class: 'field-hint', text: t('date.hint') }),
       h('p', { class: 'field-error js-err', role: 'alert', hidden: true })
     );
   }
@@ -953,20 +1018,20 @@
 
     var card = h('div', { class: 'card doc-card' });
     card.appendChild(h('h3', { class: 'doc-title', text: d.docTitle }));
-    card.appendChild(h('p', { class: 'doc-lead', text: '서명하기 전에 주의 깊게 읽고 모든 빈칸을 채우십시오.' }));
+    card.appendChild(h('p', { class: 'doc-lead', text: t('doc.lead') }));
     card.appendChild(h('div', { class: 'doc-text', text: d.notice }));
     card.appendChild(makeIdentityStrip(['name', 'tourDate', 'boat', 'captain', 'instructor', 'center']));
 
-    card.appendChild(makeMasterRow('generalAll', '15개 조항 전체 동의'));
+    card.appendChild(makeMasterRow('generalAll', t('agree.master', { n: GENERAL_CLAUSE_COUNT })));
 
     var list = h('div', { class: 'consent-list-flat', id: 'generalClauses' });
     for (var i = 0; i < GENERAL_CLAUSE_COUNT; i++) {
-      list.appendChild(makeClauseItem('gClause' + i, i, d.clauses[i], i === 0 ? '위 주의사항을 읽고 확인했습니다.' : '위 조항에 동의합니다.'));
+      list.appendChild(makeClauseItem('gClause' + i, i, d.clauses[i], i === 0 ? t('agree.readLabel') : t('agree.label')));
     }
     card.appendChild(list);
 
-    card.appendChild(makeSignCard({ padKey: 'general:participant', title: '참가자 서명 · 일반 면책 및 위험 고지' }));
-    card.appendChild(buildDateField('g', '서명 날짜'));
+    card.appendChild(makeSignCard({ padKey: 'general:participant', title: t('s2.signTitle') }));
+    card.appendChild(buildDateField('g', t('date.label')));
     card.appendChild(makeGuardianBlock('general'));
 
     root.appendChild(card);
@@ -987,12 +1052,12 @@
     var rental = h('div', { class: 'equip-panel', id: 'equipmentRental' });
     var card = h('div', { class: 'card doc-card' });
     card.appendChild(h('h3', { class: 'doc-title', text: d.docTitle }));
-    card.appendChild(h('p', { class: 'doc-lead', text: '서명하기 전에 주의 깊게 읽고 모든 빈칸을 채우십시오.' }));
+    card.appendChild(h('p', { class: 'doc-lead', text: t('doc.lead') }));
     card.appendChild(makeIdentityStrip(['name', 'tourDate', 'boat', 'instructor', 'center']));
 
-    card.appendChild(h('div', { class: 'doc-subhead', text: '대여 장비 품목' }));
-    card.appendChild(h('p', { class: 'field-hint', text: '스쿠버홀릭 제주에서 대여받은 장비를 모두 선택해 주세요. (복수 선택)' }));
-    var grid = h('div', { class: 'rental-grid', id: 'rentalItems', role: 'group', 'aria-label': '대여 장비 품목' });
+    card.appendChild(h('div', { class: 'doc-subhead', text: t('rental.heading') }));
+    card.appendChild(h('p', { class: 'field-hint', text: t('rental.hint') }));
+    var grid = h('div', { class: 'rental-grid', id: 'rentalItems', role: 'group', 'aria-label': t('rental.aria') });
     RENTAL_ITEMS.forEach(function (name, idx) {
       var id = 'rent' + idx;
       var cb = h('input', { type: 'checkbox', id: id, name: 'rentalItem', value: name });
@@ -1010,40 +1075,40 @@
     card.appendChild(grid);
 
     var otherWrap = h('div', { class: 'field rental-other-wrap', id: 'rentalOtherWrap', hidden: true },
-      h('label', { class: 'field-label', for: 'rentalOther' }, '기타 대여 품목'),
-      h('input', { class: 'input rental-other-input', type: 'text', id: 'rentalOther', maxlength: '60', placeholder: '예: 웨이트벨트, 수중랜턴', autocomplete: 'off', 'aria-describedby': 'err-rentalOther' }),
+      h('label', { class: 'field-label', for: 'rentalOther' }, t('rental.otherLabel')),
+      h('input', { class: 'input rental-other-input', type: 'text', id: 'rentalOther', maxlength: '60', placeholder: t('rental.otherPlaceholder'), autocomplete: 'off', 'aria-describedby': 'err-rentalOther' }),
       h('p', { class: 'field-error', id: 'err-rentalOther', role: 'alert', hidden: true })
     );
     card.appendChild(otherWrap);
 
-    card.appendChild(h('div', { class: 'doc-subhead', text: '동의 조항' }));
-    card.appendChild(makeMasterRow('equipmentAll', '9개 조항 전체 동의'));
+    card.appendChild(h('div', { class: 'doc-subhead', text: t('equip.clausesHeading') }));
+    card.appendChild(makeMasterRow('equipmentAll', t('agree.master', { n: EQUIPMENT_CLAUSE_COUNT })));
 
     var list = h('div', { class: 'consent-list-flat', id: 'equipmentClauses' });
     for (var i = 0; i < EQUIPMENT_CLAUSE_COUNT; i++) {
-      list.appendChild(makeClauseItem('eClause' + i, i, d.clauses[i], '위 조항에 동의합니다.'));
+      list.appendChild(makeClauseItem('eClause' + i, i, d.clauses[i], t('agree.label')));
     }
     card.appendChild(list);
 
     card.appendChild(makeSignCard({
       padKey: 'equipment:participant',
-      title: '참여자 서명 · 장비 대여 동의서',
+      title: t('s3.signTitle'),
       reuseFrom: 'general:participant',
-      reuseLabel: '2단계 서명 그대로 불러오기'
+      reuseLabel: t('sign.reuseDefault')
     }));
-    card.appendChild(buildDateField('e', '서명 날짜'));
+    card.appendChild(buildDateField('e', t('date.label')));
     card.appendChild(makeGuardianBlock('equipment'));
     rental.appendChild(card);
 
     /* ── 개인 장비 지참: 대여 없음 확인 ── */
     var personal = h('div', { class: 'equip-panel', id: 'equipmentPersonal', hidden: true });
     var pcard = h('div', { class: 'card doc-card personal-card' });
-    pcard.appendChild(h('h3', { class: 'doc-title', text: '장비 대여 없음 확인' }));
-    pcard.appendChild(h('p', { class: 'doc-lead', text: '개인 장비 지참 선택 — 장비 대여 동의서 대상이 아닙니다.' }));
-    pcard.appendChild(h('div', { class: 'doc-text', text: '1단계에서 「개인 장비 지참」을 선택하셨습니다. 이번 투어에서는 스쿠버홀릭 제주의 장비를 대여하지 않으므로 「SCUBA 장비 대여 동의서」를 작성하지 않고 아래 확인만으로 대신합니다.' }));
+    pcard.appendChild(h('h3', { class: 'doc-title', text: t('personal.title') }));
+    pcard.appendChild(h('p', { class: 'doc-lead', text: t('personal.lead') }));
+    pcard.appendChild(h('div', { class: 'doc-text', text: t('personal.text') }));
     pcard.appendChild(makeIdentityStrip(['name', 'tourDate', 'boat']));
-    pcard.appendChild(makeAgreeRow('eNoRental', '', { label: '이번 투어에서 대여 장비를 사용하지 않으며(개인 장비 지참), 장비 대여 동의서 대상이 아님을 확인합니다.' }));
-    pcard.appendChild(h('p', { class: 'personal-note', text: '장비를 대여(렌탈)로 바꾸려면 1단계의 「장비 대여 함」을 선택해 주세요. A4 인쇄에는 「장비 대여 없음 확인」으로 함께 묶여 출력됩니다.' }));
+    pcard.appendChild(makeAgreeRow('eNoRental', '', { label: t('personal.agree') }));
+    pcard.appendChild(h('p', { class: 'personal-note', text: t('personal.note') }));
     personal.appendChild(pcard);
 
     root.appendChild(rental);
@@ -1072,9 +1137,7 @@
     if (pp) pp.hidden = rentalMode;
     var lead = $('step3Lead');
     if (lead) {
-      lead.textContent = rentalMode
-        ? '장비 대여 동의서·면책 및 위험 가정 인식 동의서 — 대여 품목을 고르고 9개 조항에 동의·서명합니다.'
-        : '개인 장비 지참 선택 — 대여 장비가 없어 「장비 대여 없음 확인」만 체크하면 됩니다.';
+      lead.textContent = rentalMode ? t('s3.leadRental') : t('s3.leadPersonal');
     }
   }
 
@@ -1090,25 +1153,25 @@
 
     var card = h('div', { class: 'card doc-card' });
     card.appendChild(h('h3', { class: 'doc-title', text: d.docTitle }));
-    card.appendChild(h('p', { class: 'doc-lead', text: '서명하기 전에 주의 깊게 읽고 모든 빈칸을 채우십시오.' }));
+    card.appendChild(h('p', { class: 'doc-lead', text: t('doc.lead') }));
     card.appendChild(h('div', { class: 'doc-text', text: d.notice }));
     card.appendChild(makeIdentityStrip(['name', 'tourDate', 'boat', 'captain', 'instructor']));
 
-    card.appendChild(makeMasterRow('boatAll', '4개 조항 전체 동의'));
+    card.appendChild(makeMasterRow('boatAll', t('agree.master', { n: BOAT_CLAUSE_COUNT })));
 
     var list = h('div', { class: 'consent-list-flat', id: 'boatClauses' });
     for (var i = 0; i < BOAT_CLAUSE_COUNT; i++) {
-      list.appendChild(makeClauseItem('bClause' + i, i, d.clauses[i], '위 조항에 동의합니다.'));
+      list.appendChild(makeClauseItem('bClause' + i, i, d.clauses[i], t('agree.label')));
     }
     card.appendChild(list);
 
     card.appendChild(makeSignCard({
       padKey: 'boat:participant',
-      title: '참가자 서명 · 선박 여행 책임 면제',
+      title: t('s4.signTitle'),
       reuseFrom: 'general:participant',
-      reuseLabel: '2단계 서명 그대로 불러오기'
+      reuseLabel: t('sign.reuseDefault')
     }));
-    card.appendChild(buildDateField('b', '서명 날짜'));
+    card.appendChild(buildDateField('b', t('date.label')));
     card.appendChild(makeGuardianBlock('boat'));
 
     root.appendChild(card);
@@ -1153,7 +1216,7 @@
   function showStepError(step, messages) {
     var e = stepErrEls(step);
     if (!e.box) return;
-    e.title.textContent = '확인이 필요한 항목이 ' + messages.length + '개 있습니다.';
+    e.title.textContent = t('err.summaryCount', { n: messages.length });
     e.list.textContent = '';
     messages.forEach(function (m) {
       e.list.appendChild(h('li', { text: m }));
@@ -1189,8 +1252,8 @@
   function guardSignature(msgs, padKey, label) {
     var pad = state.pads[padKey];
     if (!pad || !pad.hasInk) {
-      msgs.push(label + '를 해 주세요.');
-      setPadError(padKey, label + '가 필요합니다.');
+      msgs.push(t('guard.signRequest', { label: label }));
+      setPadError(padKey, t('guard.signRequired', { label: label }));
     }
   }
 
@@ -1199,9 +1262,9 @@
     var field = input ? input.closest('.field') : null;
     var errEl = field ? field.querySelector('.js-err') : null;
     if (!input || !validSignDate(input.value)) {
-      msgs.push((labelEl || '서명 날짜') + '를 올바르게 입력해 주세요.');
+      msgs.push(t('guard.dateInvalid', { label: labelEl || t('label.signDate') }));
       if (input) input.classList.add('is-invalid');
-      if (errEl) { errEl.textContent = '오늘 이전의 올바른 날짜를 입력해 주세요.'; errEl.hidden = false; }
+      if (errEl) { errEl.textContent = t('date.invalid'); errEl.hidden = false; }
       return false;
     }
     return true;
@@ -1211,10 +1274,10 @@
     if (!state.minor) return;
     var nameInput = $('guardian-' + docKey);
     if (!nameInput || !nameInput.value.trim()) {
-      msgs.push(labelPrefix + ' 보호자 성명을 입력해 주세요.');
+      msgs.push(t('guard.guardianName', { prefix: labelPrefix }));
       if (nameInput) nameInput.classList.add('is-invalid');
     }
-    guardSignature(msgs, docKey + ':guardian', labelPrefix + ' 보호자 서명');
+    guardSignature(msgs, docKey + ':guardian', t('guard.guardianSignLabel', { prefix: labelPrefix }));
   }
 
   function validateStep2() {
@@ -1229,11 +1292,11 @@
       var cb = $('gClause' + i);
       if (!cb || !cb.checked) { missing.push(i + 1); if (cb) markRowInvalid('gClause' + i); }
     }
-    if (missing.length) msgs.push('일반 면책 조항 ' + missing.length + '개에 아직 동의하지 않았습니다. (번호: ' + missing.join(', ') + ')');
+    if (missing.length) msgs.push(t('err.missingGeneral', { n: missing.length, nums: missing.join(', ') }));
 
-    guardSignature(msgs, 'general:participant', '참가자 서명');
-    guardDate(msgs, 'g', '서명 날짜');
-    guardGuardian(msgs, 'general', '일반 면책 동의서');
+    guardSignature(msgs, 'general:participant', t('label.participantSign'));
+    guardDate(msgs, 'g', t('label.signDate'));
+    guardGuardian(msgs, 'general', t('docPrefix.general'));
 
     if (msgs.length) { showStepError(2, msgs); return false; }
     return true;
@@ -1247,7 +1310,7 @@
         var name = RENTAL_ITEMS[i];
         if (i === RENTAL_ITEMS.length - 1) {
           var other = $('rentalOther') ? $('rentalOther').value.trim() : '';
-          name = other ? ('기타(' + other + ')') : '기타';
+          name = other ? t('rental.otherWith', { v: other }) : t('rental.otherItem');
         }
         out.push(name);
       }
@@ -1263,7 +1326,7 @@
       var pMsgs = [];
       var ok = $('eNoRental');
       if (!ok || !ok.checked) {
-        pMsgs.push('「대여 장비 없음 확인」에 체크해 주세요.');
+        pMsgs.push(t('err.step3Confirm'));
         if (ok) markRowInvalid('eNoRental');
         showStepError(3, pMsgs);
         return false;
@@ -1278,16 +1341,16 @@
 
     var picked = rentalItemsSelected();
     if (!picked.length) {
-      msgs.push('대여받은 장비 품목을 하나 이상 선택해 주세요.');
+      msgs.push(t('err.rentalPick'));
       var g = $('rentalItems');
       if (g) g.classList.add('is-invalid');
     }
     var otherCb = $('rent' + (RENTAL_ITEMS.length - 1));
     var otherInput = $('rentalOther');
     if (otherCb && otherCb.checked && otherInput && !otherInput.value.trim()) {
-      msgs.push('기타 대여 품목을 입력해 주세요.');
+      msgs.push(t('err.rentalOther'));
       var oErr = $('err-rentalOther');
-      if (oErr) { oErr.textContent = '기타 대여 품목을 입력해 주세요.'; oErr.hidden = false; }
+      if (oErr) { oErr.textContent = t('err.rentalOther'); oErr.hidden = false; }
       if (otherInput) otherInput.classList.add('is-invalid');
     }
 
@@ -1296,11 +1359,11 @@
       var cb = $('eClause' + i);
       if (!cb || !cb.checked) { missing.push(i + 1); if (cb) markRowInvalid('eClause' + i); }
     }
-    if (missing.length) msgs.push('장비 대여 동의서 조항 ' + missing.length + '개에 아직 동의하지 않았습니다. (번호: ' + missing.join(', ') + ')');
+    if (missing.length) msgs.push(t('err.missingEquipment', { n: missing.length, nums: missing.join(', ') }));
 
-    guardSignature(msgs, 'equipment:participant', '참여자 서명');
-    guardDate(msgs, 'e', '서명 날짜');
-    guardGuardian(msgs, 'equipment', '장비 대여 동의서');
+    guardSignature(msgs, 'equipment:participant', t('label.participantSignEquip'));
+    guardDate(msgs, 'e', t('label.signDate'));
+    guardGuardian(msgs, 'equipment', t('docPrefix.equipment'));
 
     if (msgs.length) { showStepError(3, msgs); return false; }
     return true;
@@ -1318,11 +1381,11 @@
       var cb = $('bClause' + i);
       if (!cb || !cb.checked) { missing.push(i + 1); if (cb) markRowInvalid('bClause' + i); }
     }
-    if (missing.length) msgs.push('선박 면책 조항 ' + missing.length + '개에 아직 동의하지 않았습니다. (번호: ' + missing.join(', ') + ')');
+    if (missing.length) msgs.push(t('err.missingBoat', { n: missing.length, nums: missing.join(', ') }));
 
-    guardSignature(msgs, 'boat:participant', '참가자 서명');
-    guardDate(msgs, 'b', '서명 날짜');
-    guardGuardian(msgs, 'boat', '선박 면책 동의서');
+    guardSignature(msgs, 'boat:participant', t('label.participantSign'));
+    guardDate(msgs, 'b', t('label.signDate'));
+    guardGuardian(msgs, 'boat', t('docPrefix.boat'));
 
     if (msgs.length) { showStepError(4, msgs); return false; }
     return true;
@@ -1352,7 +1415,7 @@
       }
     });
     if (els.stepStatus) {
-      els.stepStatus.textContent = state.step + ' / ' + TOTAL_STEPS + ' 단계 · ' + STEP_LONG[state.step - 1];
+      els.stepStatus.textContent = t('step.status', { n: state.step, total: TOTAL_STEPS, label: STEP_LONG[state.step - 1] });
     }
   }
 
@@ -1426,11 +1489,11 @@
       birthDate: birth,
       age: calcAge(birth),
       minor: isMinorBirth(birth),
-      phone: formatPhone(getValue('phone')),
+      phone: payloadPhone(getValue('phone')),
       email: getValue('email').trim(),
       emergencyName: getValue('emergencyName').trim(),
       emergencyRelation: getValue('emergencyRelation').trim(),
-      emergencyPhone: formatPhone(getValue('emergencyPhone')),
+      emergencyPhone: payloadPhone(getValue('emergencyPhone')),
       certOrg: getValue('certOrg').trim(),
       certLevel: getValue('certLevel').trim(),
       certNumber: getValue('certNumber').trim(),
@@ -1447,7 +1510,7 @@
       privacyConsent: !!els.privacyConsent.checked,
       consentAt: els.privacyConsent.checked ? new Date().toISOString() : '',
       meta: {
-        form: 'SCUBA 투어 책임동의서 + 동의서 3종 (기밀사항)',
+        form: FORM_NAME,
         appVersion: APP_VERSION,
         submittedFrom: location.origin + location.pathname
       }
@@ -1528,7 +1591,7 @@
     els.form.setAttribute('aria-busy', on ? 'true' : 'false');
     var spinner = els.submitBtn.querySelector('.btn-spinner');
     if (spinner) spinner.hidden = !on;
-    els.submitLabel.textContent = on ? '전송 중…' : '동의서 3종 제출하기';
+    els.submitLabel.textContent = on ? t('submit.sending') : t('submit.btn');
   }
 
   function hideSubmitError() {
@@ -1536,7 +1599,7 @@
   }
 
   function showSubmitError(detail) {
-    els.submitErrorText.textContent = '인터넷 연결을 확인한 뒤 다시 제출해 주세요. 입력한 내용은 이 화면에 그대로 남아 있습니다.' + (detail ? ' (' + detail + ')' : '');
+    els.submitErrorText.textContent = t('submit.errorText') + (detail ? ' (' + detail + ')' : '');
     els.submitError.hidden = false;
     try { els.submitError.focus({ preventScroll: true }); } catch (e) { /* ignore */ }
     els.submitError.scrollIntoView({ block: 'center', behavior: 'auto' });
@@ -1559,9 +1622,9 @@
       return res.text();
     }).then(function (text) {
       try { return JSON.parse(text); }
-      catch (e) { throw new Error('서버 응답을 해석할 수 없습니다.'); }
+      catch (e) { throw new Error(t('submit.errUnreadable')); }
     }).catch(function (err) {
-      if (err && err.name === 'AbortError') throw new Error('응답 시간 초과');
+      if (err && err.name === 'AbortError') throw new Error(t('submit.errTimeout'));
       throw err;
     }).finally(function () {
       if (timer) clearTimeout(timer);
@@ -1618,7 +1681,7 @@
     setSubmitting(true);
     postToSheet(payload).then(function (res) {
       if (!res || res.ok !== true) {
-        throw new Error((res && res.error) ? String(res.error) : '서버가 저장을 거부했습니다.');
+        throw new Error((res && res.error) ? String(res.error) : t('submit.errRejected'));
       }
       state.result = {
         mode: 'live',
@@ -1645,27 +1708,27 @@
   function equipmentSummaryText(consents) {
     var e = consents && consents.equipment;
     if (!e) return '-';
-    if (!e.rental) return '개인 장비 지참 (대여 없음 확인)';
+    if (!e.rental) return t('equip.ownGear');
     var names = e.rentalItemNames || [];
-    return '장비 대여 함' + (names.length ? ' · ' + names.join(', ') : '');
+    return t('equip.rentalGear') + (names.length ? ' · ' + names.join(', ') : '');
   }
 
   function summaryItems(r) {
     var p = r.payload;
     var c = r.consents || {};
-    var minorTxt = p.minor ? ' · 미성년자(보호자 서명 포함)' : '';
+    var minorTxt = p.minor ? t('sum.minorSuffix') : '';
     return [
-      ['01 성명 (한글)', maskName(p.nameKo)],
-      ['02 영문 성명', maskEnglishName(p.nameEn)],
-      ['03 생년월일', maskBirth(p.birthDate) + ' (만 ' + p.age + '세' + minorTxt + ')'],
-      ['04 연락처', maskPhone(p.phone)],
-      ['05 이메일', maskEmail(p.email)],
-      ['06 비상연락처', maskName(p.emergencyName) + ' (' + p.emergencyRelation + ') · ' + maskPhone(p.emergencyPhone)],
-      ['07 다이버 자격', p.certOrg + ' · ' + p.certLevel + ' · No. ' + maskCertNumber(p.certNumber)],
-      ['08 다이빙 경력', p.diveStartYear + '년 시작 · ' + p.diveYears + '년 · ' + p.diveCount + '회 · 최대 ' + p.diveMaxDepth + 'm'],
-      ['09 투어 일자', p.tourDate],
-      ['10 선박 / 선장', p.boatName + ' / ' + p.captainName],
-      ['11 장비', equipmentSummaryText(c)]
+      [t('sum.01'), maskName(p.nameKo)],
+      [t('sum.02'), maskEnglishName(p.nameEn)],
+      [t('sum.03'), t('sum.age', { birth: maskBirth(p.birthDate), age: p.age, minor: minorTxt })],
+      [t('sum.04'), maskPhone(p.phone)],
+      [t('sum.05'), maskEmail(p.email)],
+      [t('sum.06'), maskName(p.emergencyName) + ' (' + p.emergencyRelation + ') · ' + maskPhone(p.emergencyPhone)],
+      [t('sum.07'), p.certOrg + ' · ' + p.certLevel + ' · No. ' + maskCertNumber(p.certNumber)],
+      [t('sum.08'), t('sum.exp', { sy: p.diveStartYear, y: p.diveYears, c: p.diveCount, d: p.diveMaxDepth })],
+      [t('sum.09'), p.tourDate],
+      [t('sum.10'), p.boatName + ' / ' + p.captainName],
+      [t('sum.11'), equipmentSummaryText(c)]
     ];
   }
 
@@ -1689,27 +1752,27 @@
     var g = c.general || {};
     var e = c.equipment || {};
     var b = c.boat || {};
-    var minorNote = g.minor ? ' · 미성년자 보호자 서명 포함' : '';
+    var minorNote = g.minor ? t('doclist.minorNote') : '';
 
     if (els.docChecklist) {
       els.docChecklist.textContent = '';
       var items = [
         {
-          title: 'SCUBA 일반 면책 및 위험 고지(가이드)',
-          meta: '15개 조항 동의 · 전자서명 · 서명일 ' + (g.signDate || '-') + minorNote
+          title: t('doclist.generalTitle'),
+          meta: t('doclist.generalMeta', { n: GENERAL_CLAUSE_COUNT, d: g.signDate || '-', minor: minorNote })
         },
         e.rental
           ? {
-            title: 'SCUBA 장비 대여 동의서 · 면책 및 위험 가정 인식 동의서',
-            meta: '대여 품목: ' + ((e.rentalItemNames || []).join(', ') || '-') + ' · 9개 조항 동의 · 전자서명 · 서명일 ' + (e.signDate || '-') + minorNote
+            title: t('doclist.equipTitle'),
+            meta: t('doclist.equipMeta', { items: (e.rentalItemNames || []).join(', ') || '-', n: EQUIPMENT_CLAUSE_COUNT, d: e.signDate || '-', minor: minorNote })
           }
           : {
-            title: '장비 대여 없음 확인 (개인 장비 지참)',
-            meta: '대여 장비 없음 확인 완료 — 장비 대여 동의서 대상 아님 (서명 생략)'
+            title: t('doclist.personalTitle'),
+            meta: t('doclist.personalMeta')
           },
         {
-          title: 'SCUBA 선박 여행 및 스쿠버 다이빙 책임 면제 동의서',
-          meta: '선박 ' + r.payload.boatName + ' / 선장 ' + r.payload.captainName + ' · 4개 조항 동의 · 전자서명 · 서명일 ' + (b.signDate || '-') + minorNote
+          title: t('doclist.boatTitle'),
+          meta: t('doclist.boatMeta', { boat: r.payload.boatName, captain: r.payload.captainName, n: BOAT_CLAUSE_COUNT, d: b.signDate || '-', minor: minorNote })
         }
       ];
       items.forEach(function (it, idx) {
@@ -1729,16 +1792,45 @@
         var sc = r.serverConsents;
         if (!sc) {
           els.resultPartial.hidden = false;
-          els.resultPartialText.textContent = '서버 응답에 동의서 저장 결과가 없습니다. A4 인쇄 / PDF로 보관해 주세요.';
+          els.resultPartialText.textContent = t('result.partialNoResult');
         } else if (sc.failed && sc.failed.length) {
           els.resultPartial.hidden = false;
-          els.resultPartialText.textContent = '저장된 항목: ' + (sc.saved || []).join(', ') + ' · 실패: ' + sc.failed.map(function (f) { return f.key + ' (' + f.error + ')'; }).join(', ');
+          els.resultPartialText.textContent = t('result.partialSavedFailed', {
+            saved: (sc.saved || []).join(', '),
+            failed: sc.failed.map(function (f) { return f.key + ' (' + f.error + ')'; }).join(', ')
+          });
         } else {
           els.resultPartial.hidden = true;
         }
       } else {
         els.resultPartial.hidden = true;
       }
+    }
+  }
+
+  function renderResultTexts(r) {
+    if (r.mode === 'live') {
+      var sc = r.serverConsents;
+      var consentSaved = !!sc && (!sc.failed || sc.failed.length === 0);
+      els.resultIcon.classList.remove('is-demo');
+      els.resultMode.classList.remove('is-demo');
+      els.resultNotice.hidden = true;
+      if (consentSaved) {
+        els.resultMode.textContent = t('result.liveMode');
+        els.resultTitle.textContent = t('result.liveTitle');
+        els.resultSub.textContent = t('result.liveSub');
+      } else {
+        els.resultMode.textContent = t('result.partialMode');
+        els.resultTitle.textContent = t('result.partialTitle2');
+        els.resultSub.textContent = t('result.partialSub');
+      }
+    } else {
+      els.resultIcon.classList.add('is-demo');
+      els.resultMode.classList.add('is-demo');
+      els.resultMode.textContent = t('result.demoMode');
+      els.resultTitle.textContent = t('result.demoTitle');
+      els.resultSub.textContent = t('result.demoSub');
+      els.resultNotice.hidden = false;
     }
   }
 
@@ -1751,30 +1843,7 @@
     els.resultView.hidden = false;
     window.scrollTo(0, 0);
 
-    if (r.mode === 'live') {
-      var sc = r.serverConsents;
-      var consentSaved = !!sc && (!sc.failed || sc.failed.length === 0);
-      els.resultIcon.classList.remove('is-demo');
-      els.resultMode.classList.remove('is-demo');
-      els.resultNotice.hidden = true;
-      if (consentSaved) {
-        els.resultMode.textContent = '3종 서류 시트 전송 완료';
-        els.resultTitle.textContent = '제출이 완료되었습니다';
-        els.resultSub.textContent = '투어 참가 정보와 책임동의서 3종이 안전하게 접수되었습니다. 담당 강사가 확인 후 연락드립니다.';
-      } else {
-        els.resultMode.textContent = '일부 서류 시트 저장 완료';
-        els.resultTitle.textContent = '접수가 접수되었습니다';
-        els.resultSub.textContent = '참가 정보는 시트에 저장되었습니다. 저장되지 못한 동의서 항목은 아래 안내를 확인하고 A4 인쇄 / PDF로 보관해 주세요.';
-      }
-    } else {
-      els.resultIcon.classList.add('is-demo');
-      els.resultMode.classList.add('is-demo');
-      els.resultMode.textContent = '데모(미리보기) 모드';
-      els.resultTitle.textContent = '미리보기 제출 내역이 정리되었습니다';
-      els.resultSub.textContent = '아직 Google 시트에 연결되지 않아 서버로 전송되지 않았습니다. 아래에서 제출 내역을 확인하고 JSON 또는 A4 인쇄(PDF)로 저장할 수 있습니다.';
-      els.resultNotice.hidden = false;
-    }
-
+    renderResultTexts(r);
     els.resultId.textContent = r.id;
     els.resultTime.textContent = r.timestamp;
     renderResultDocs(r);
@@ -1792,54 +1861,54 @@
     var p = r.payload;
     var c = r.consents || {};
     var e = c.equipment || {};
-    var minorTxt = p.minor ? ' (미성년자)' : '';
+    var minorTxt = p.minor ? t('print.minorSuffix') : '';
     return [
       {
-        title: '참가자 정보',
+        title: t('print.sec.participant'),
         rows: [
-          ['01', '성명', p.nameKo + ' / ' + p.nameEn],
-          ['02', '생년월일', p.birthDate + ' (만 ' + p.age + '세' + minorTxt + ')'],
-          ['03', '연락처', p.phone],
-          ['04', '이메일', p.email]
+          ['01', t('print.name'), p.nameKo + ' / ' + p.nameEn],
+          ['02', t('print.dob'), t('print.dobValue', { date: p.birthDate, age: p.age, minor: minorTxt })],
+          ['03', t('print.phone'), p.phone],
+          ['04', t('print.email'), p.email]
         ]
       },
       {
-        title: '비상연락처',
+        title: t('print.sec.emergency'),
         rows: [
-          ['05', '성명 · 관계', p.emergencyName + ' (' + p.emergencyRelation + ')'],
-          ['06', '전화', p.emergencyPhone]
+          ['05', t('print.emNameRel'), p.emergencyName + ' (' + p.emergencyRelation + ')'],
+          ['06', t('print.emPhone'), p.emergencyPhone]
         ]
       },
       {
-        title: '다이버 자격·경력',
+        title: t('print.sec.diver'),
         rows: [
-          ['07', '교육기관', p.certOrg],
-          ['08', '자격등급', p.certLevel],
-          ['09', '자격번호', p.certNumber],
-          ['10', '다이빙 시작', p.diveStartYear + '년도 부터 · ' + p.diveYears + '년 동안'],
-          ['11', '다이빙 횟수', p.diveCount + '회'],
-          ['12', '최대 수심', p.diveMaxDepth + 'm']
+          ['07', t('print.agency'), p.certOrg],
+          ['08', t('print.level'), p.certLevel],
+          ['09', t('print.certNo'), p.certNumber],
+          ['10', t('print.diveStart'), t('print.diveStartValue', { y: p.diveStartYear, n: p.diveYears })],
+          ['11', t('print.diveCount'), t('print.diveCountValue', { n: p.diveCount })],
+          ['12', t('print.maxDepth'), p.diveMaxDepth + 'm']
         ]
       },
       {
-        title: '투어 정보',
+        title: t('print.sec.tour'),
         rows: [
-          ['13', '투어 일자', p.tourDate],
-          ['14', '선박명', p.boatName],
-          ['15', '선장', p.captainName],
-          ['16', '강사 · 센터', INSTRUCTOR + ' · ' + CENTER],
-          ['17', '장비 대여 여부', e.rental ? '장비 대여 함' : '개인 장비 지참'],
-          ['18', '대여 품목', e.rental ? ((e.rentalItemNames || []).join(', ') || '-') : '없음 (대여 없음 확인)']
+          ['13', t('print.tourDate'), p.tourDate],
+          ['14', t('print.boatName'), p.boatName],
+          ['15', t('print.captain'), p.captainName],
+          ['16', t('print.instructorCenter'), INSTRUCTOR + ' · ' + CENTER],
+          ['17', t('print.equipment'), e.rental ? t('print.equipRental') : t('print.equipPersonal')],
+          ['18', t('print.rentalItems'), e.rental ? ((e.rentalItemNames || []).join(', ') || '-') : t('print.rentalItemsNone')]
         ]
       },
       {
-        title: '제출 서류 3종',
+        title: t('print.sec.docs'),
         rows: [
-          ['19', '1/3 일반 면책', 'SCUBA 일반 면책 및 위험 고지(가이드) — 15개 조항 동의 · 서명일 ' + ((c.general || {}).signDate || '-')],
-          ['20', '2/3 장비 대여', e.rental
-            ? ('SCUBA 장비 대여 동의서 — 대여 품목: ' + ((e.rentalItemNames || []).join(', ') || '-') + ' · 서명일 ' + (e.signDate || '-'))
-            : '장비 대여 없음 확인 (개인 장비 지참) — 서명 생략'],
-          ['21', '3/3 선박 면책', 'SCUBA 선박 여행 책임 면제 동의서 — 선박 ' + p.boatName + ' / 선장 ' + p.captainName + ' · 서명일 ' + ((c.boat || {}).signDate || '-')]
+          ['19', t('print.doc1'), t('print.doc1Value', { title: t('print.doc1Title'), d: (c.general || {}).signDate || '-' })],
+          ['20', t('print.doc2'), e.rental
+            ? t('print.doc2Value', { title: t('print.doc2Title'), items: (e.rentalItemNames || []).join(', ') || '-', d: e.signDate || '-' })
+            : t('print.doc2Personal')],
+          ['21', t('print.doc3'), t('print.doc3Value', { title: t('print.doc3Title'), boat: p.boatName, captain: p.captainName, d: (c.boat || {}).signDate || '-' })]
         ]
       }
     ];
@@ -1849,7 +1918,7 @@
     var p = r.payload;
     els.psId.textContent = r.id;
     els.psTime.textContent = r.timestamp;
-    els.psMode.textContent = r.mode === 'live' ? 'Google 시트 전송 완료' : '데모(미리보기) — 시트 미전송';
+    els.psMode.textContent = r.mode === 'live' ? t('print.modeLive') : t('print.modeDemo');
 
     els.psTable.textContent = '';
     printSections(r).forEach(function (sec) {
@@ -1878,16 +1947,17 @@
       });
     });
 
-    els.psConsent.textContent = '개인정보 수집·이용 동의: ' + (p.privacyConsent ? '동의함' : '미동의')
-      + ' · 동의 시각 ' + r.timestamp
-      + ' · 수집 항목: 성명, 생년월일, 연락처, 이메일, 비상연락처, 다이버 자격·경력, 투어 일자·선박·선장, 장비 대여 여부·품목, SCUBA 책임동의서 3종';
+    els.psConsent.textContent = t('print.consentLine', {
+      agree: p.privacyConsent ? t('print.agreed') : t('print.notAgreed'),
+      ts: r.timestamp
+    });
   }
 
   function psSigBox(label, dataUrl, extra) {
     var box = h('div', { class: 'ps-sig' });
     box.appendChild(h('span', { class: 'ps-sig-label', text: label }));
     if (dataUrl) {
-      box.appendChild(h('img', { src: dataUrl, alt: label + ' 서명' }));
+      box.appendChild(h('img', { src: dataUrl, alt: t('print.sigAlt', { label: label }) }));
     } else {
       box.appendChild(h('span', { class: 'ps-sig-none' }));
     }
@@ -1906,18 +1976,18 @@
   function psClauseTable(clauses, agreedArr, vals) {
     var table = h('table', { class: 'ps-doc-table' },
       h('thead', {}, h('tr', {},
-        h('th', { class: 'qn', text: '번호' }),
-        h('th', { text: '조항' }),
-        h('th', { class: 'qn', text: '동의' })
+        h('th', { class: 'qn', text: t('print.thNo') }),
+        h('th', { text: t('print.thClause') }),
+        h('th', { class: 'qn', text: t('print.thAgree') })
       ))
     );
     var tb = h('tbody');
-    clauses.forEach(function (t, i) {
+    clauses.forEach(function (t0, i) {
       var agreed = !!(agreedArr && agreedArr[i]);
       tb.appendChild(h('tr', {},
         h('td', { class: 'qn', text: String(i + 1) }),
-        h('td', { text: resolveTokens(t, vals) }),
-        h('td', { class: 'c' + (agreed ? '' : ' yes'), text: agreed ? '동의' : '미동의' })
+        h('td', { text: resolveTokens(t0, vals) }),
+        h('td', { class: 'c' + (agreed ? '' : ' yes'), text: agreed ? t('print.cellAgreed') : t('print.cellNotAgreed') })
       ));
     });
     table.appendChild(tb);
@@ -1932,16 +2002,17 @@
     if (!c || !CONSENTS) return;
 
     var p = r.payload;
-    var name = p.nameKo;
+    var name = (LANG === 'en') ? (p.nameEn || p.nameKo) : p.nameKo;
+    var nameEn = p.nameEn;
     var birth = p.birthDate;
     var minor = p.minor;
-    var minorText = minor ? ' · 미성년자 (보호자 서명 포함)' : '';
+    var minorText = minor ? t('print.minorDocSuffix') : '';
     var vals = newTokenValues(p);
 
     function sigRow(participantPng, signDate, guardianName, guardianPng, participantLabel) {
       var row = h('div', { class: 'ps-sig-row' });
-      if (participantPng) row.appendChild(psSigBox(participantLabel || '참가자 서명', participantPng, signDate));
-      if (minor && guardianPng) row.appendChild(psSigBox('보호자 서명', guardianPng, guardianName));
+      if (participantPng) row.appendChild(psSigBox(participantLabel || t('label.participantSign'), participantPng, signDate));
+      if (minor && guardianPng) row.appendChild(psSigBox(t('guardian.signTitle'), guardianPng, guardianName));
       return row;
     }
 
@@ -1950,8 +2021,13 @@
       var d = CONSENTS.general;
       var x = c.general || {};
       var sec = h('section', { class: 'ps-doc ps-doc-general' });
-      sec.appendChild(psDocHead('SCUBA 투어 책임동의서 · 1/3', d.docTitle,
-        '성명: ' + name + ' (' + p.nameEn + ') · 생년월일: ' + birth + minorText + ' · 자격: ' + p.certOrg + ' ' + p.certLevel + ' (No. ' + p.certNumber + ') · 투어일자: ' + p.tourDate + ' · 선박: ' + p.boatName + ' / 선장: ' + p.captainName + ' · 강사: ' + INSTRUCTOR + ' · 센터: ' + CENTER + ' · 서명일: ' + (x.signDate || '-')));
+      sec.appendChild(psDocHead(t('print.eyebrow', { n: '1/3' }), d.docTitle,
+        t('print.meta.general', {
+          name: name, nameEn: nameEn, birth: birth, minor: minorText,
+          org: p.certOrg, level: p.certLevel, num: p.certNumber, tourDate: p.tourDate,
+          boat: p.boatName, captain: p.captainName, instructor: INSTRUCTOR, center: CENTER,
+          signDate: x.signDate || '-'
+        })));
       sec.appendChild(h('p', { class: 'ps-doc-notice', text: d.notice }));
       sec.appendChild(psClauseTable(d.clauses.slice(0, GENERAL_CLAUSE_COUNT), x.clauses, vals));
       sec.appendChild(sigRow(x.signaturePng, x.signDate, x.guardianName, x.guardianSignaturePng, d.sigLabel));
@@ -1964,22 +2040,28 @@
       var x = c.equipment || {};
       var sec = h('section', { class: 'ps-doc ps-doc-equipment' });
       if (x.rental) {
-        sec.appendChild(psDocHead('SCUBA 투어 책임동의서 · 2/3', d.docTitle,
-          '성명: ' + name + ' · 생년월일: ' + birth + minorText + ' · 투어일자: ' + p.tourDate + ' · 선박: ' + p.boatName + ' · 강사: ' + INSTRUCTOR + ' · 센터: ' + CENTER + ' 제주 · 서명일: ' + (x.signDate || '-')));
-        sec.appendChild(h('p', { class: 'ps-doc-sub', text: '대여 장비 품목' }));
+        sec.appendChild(psDocHead(t('print.eyebrow', { n: '2/3' }), d.docTitle,
+          t('print.meta.equipment', {
+            name: name, birth: birth, minor: minorText, tourDate: p.tourDate, boat: p.boatName,
+            instructor: INSTRUCTOR, center: CENTER, signDate: x.signDate || '-'
+          })));
+        sec.appendChild(h('p', { class: 'ps-doc-sub', text: t('rental.heading') }));
         var ul = h('ul', { class: 'ps-doc-list' });
         (x.rentalItemNames || []).forEach(function (n) { ul.appendChild(h('li', { text: n })); });
         sec.appendChild(ul);
         sec.appendChild(psClauseTable(d.clauses.slice(0, EQUIPMENT_CLAUSE_COUNT), x.clauses, vals));
         sec.appendChild(sigRow(x.signaturePng, x.signDate, x.guardianName, x.guardianSignaturePng, d.sigLabel));
       } else {
-        sec.appendChild(psDocHead('SCUBA 투어 책임동의서 · 2/3', '장비 대여 없음 확인',
-          '성명: ' + name + ' · 생년월일: ' + birth + minorText + ' · 투어일자: ' + p.tourDate + ' · 선박: ' + p.boatName));
+        sec.appendChild(psDocHead(t('print.eyebrow', { n: '2/3' }), t('print.personalDocTitle'),
+          t('print.meta.personal', { name: name, birth: birth, minor: minorText, tourDate: p.tourDate, boat: p.boatName })));
         sec.appendChild(h('div', { class: 'ps-confirm-box' },
-          h('strong', { text: '개인 장비 지참 — 대여 장비 없음 확인' }),
-          h('p', { text: '1단계에서 「개인 장비 지참」을 선택했습니다. 이번 투어에서는 스쿠버홀릭 제주의 장비를 대여하지 않으므로 「SCUBA 장비 대여 동의서」를 작성하지 않고, 이 확인으로 대신합니다.' })
+          h('strong', { text: t('print.personalBoxTitle') }),
+          h('p', { text: t('print.personalBoxText') })
         ));
-        sec.appendChild(h('p', { class: 'ps-doc-sign-note', text: '확인 결과: ' + (x.noRentalConfirm ? '대여 장비 없음 확인함' : '미확인') + ' · 확인일: ' + (p.tourDate || '-') + ' · 대여 장비가 없어 서명은 생략합니다.' }));
+        sec.appendChild(h('p', { class: 'ps-doc-sign-note', text: t('print.personalSignNote', {
+          result: x.noRentalConfirm ? t('print.confirmed') : t('print.notConfirmed'),
+          date: p.tourDate || '-'
+        }) }));
       }
       root.appendChild(sec);
     })();
@@ -1989,8 +2071,11 @@
       var d = CONSENTS.boat;
       var x = c.boat || {};
       var sec = h('section', { class: 'ps-doc ps-doc-boat' });
-      sec.appendChild(psDocHead('SCUBA 투어 책임동의서 · 3/3', d.docTitle,
-        '성명: ' + name + ' (' + p.nameEn + ') · 생년월일: ' + birth + minorText + ' · 투어일자: ' + p.tourDate + ' · 선박: ' + p.boatName + ' · 선장: ' + p.captainName + ' · 강사: ' + INSTRUCTOR + ' · 서명일: ' + (x.signDate || '-')));
+      sec.appendChild(psDocHead(t('print.eyebrow', { n: '3/3' }), d.docTitle,
+        t('print.meta.boat', {
+          name: name, nameEn: nameEn, birth: birth, minor: minorText, tourDate: p.tourDate,
+          boat: p.boatName, captain: p.captainName, instructor: INSTRUCTOR, signDate: x.signDate || '-'
+        })));
       sec.appendChild(h('p', { class: 'ps-doc-notice', text: d.notice }));
       sec.appendChild(psClauseTable(d.clauses.slice(0, BOAT_CLAUSE_COUNT), x.clauses, vals));
       sec.appendChild(sigRow(x.signaturePng, x.signDate, x.guardianName, x.guardianSignaturePng, d.sigLabel));
@@ -2008,7 +2093,7 @@
     if (!state.result) return;
     var r = state.result;
     var out = {
-      form: 'SCUBA 투어 책임동의서 + 동의서 3종 (기밀사항)',
+      form: FORM_NAME,
       service: 'SCUBAHOLIC JEJU',
       mode: r.mode === 'live' ? 'google-sheet' : 'demo',
       id: r.id,
@@ -2020,7 +2105,7 @@
     var url = URL.createObjectURL(blob);
     var a = document.createElement('a');
     a.href = url;
-    a.download = 'SCUBA_투어동의서_' + r.id + '.json';
+    a.download = t('json.filename', { id: r.id });
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
@@ -2056,8 +2141,8 @@
       var el = $(id);
       if (el) el.value = todaySeoul();
     });
-    var bn = $('boatName'); if (bn) bn.value = '더타라';
-    var cn = $('captainName'); if (cn) cn.value = '김성일';
+    var bn = $('boatName'); if (bn) bn.value = langDef('boat') || '더타라';
+    var cn = $('captainName'); if (cn) cn.value = langDef('captain') || '김성일';
     var er = $('equip-rental'); if (er) er.checked = true;
     syncDiveYears();
     toggleRentalOther();
@@ -2073,9 +2158,185 @@
   }
 
   /* ═══════════════════════════════════════════════════════════════
+     언어 전환 (KO | EN) · ?lang=en 자동 시작
+     ═══════════════════════════════════════════════════════════════ */
+  function applyStaticI18n() {
+    Array.prototype.forEach.call(document.querySelectorAll('[data-i18n]'), function (el) {
+      var val = t(el.getAttribute('data-i18n'));
+      if (el.hasAttribute('data-i18n-html')) el.innerHTML = val;
+      else el.textContent = val;
+      if (el.hasAttribute('data-i18n-empty-hide')) el.hidden = !val;
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-i18n-placeholder],[data-i18n-aria-label],[data-i18n-title],[data-i18n-content]'), function (el) {
+      if (el.hasAttribute('data-i18n-placeholder')) el.setAttribute('placeholder', t(el.getAttribute('data-i18n-placeholder')));
+      if (el.hasAttribute('data-i18n-aria-label')) el.setAttribute('aria-label', t(el.getAttribute('data-i18n-aria-label')));
+      if (el.hasAttribute('data-i18n-title')) el.setAttribute('title', t(el.getAttribute('data-i18n-title')));
+      if (el.hasAttribute('data-i18n-content')) el.setAttribute('content', t(el.getAttribute('data-i18n-content')));
+    });
+    document.documentElement.lang = (LANG === 'en') ? 'en' : 'ko';
+    document.title = t('doc.title');
+  }
+
+  function updateLangSwitch() {
+    Array.prototype.forEach.call(document.querySelectorAll('.lang-btn'), function (btn) {
+      var on = btn.getAttribute('data-lang') === LANG;
+      btn.classList.toggle('is-active', on);
+      btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+  }
+
+  function updateUrlLang() {
+    try {
+      var url = new URL(window.location.href);
+      if (LANG === 'en') url.searchParams.set('lang', 'en');
+      else url.searchParams.delete('lang');
+      window.history.replaceState(null, '', url.pathname + url.search + url.hash);
+    } catch (e) { /* ignore */ }
+  }
+
+  function applyDefaultInputs() {
+    var bn = $('boatName');
+    var cn = $('captainName');
+    var d = (I18N.defaults && I18N.defaults[LANG]) || {};
+    var koD = (I18N.defaults && I18N.defaults.ko) || {};
+    var enD = (I18N.defaults && I18N.defaults.en) || {};
+    if (bn) {
+      if (bn.value === koD.boat || bn.value === enD.boat) bn.value = d.boat;
+      bn.placeholder = t('ph.boatName');
+    }
+    if (cn) {
+      if (cn.value === koD.captain || cn.value === enD.captain) cn.value = d.captain;
+      cn.placeholder = t('ph.captainName');
+    }
+  }
+
+  function swapLangDefault(id, prevLang, nextLang) {
+    var el = $(id);
+    if (!el) return;
+    var key = (id === 'boatName') ? 'boat' : (id === 'captainName') ? 'captain' : id;
+    var prevVal = (I18N.defaults && I18N.defaults[prevLang]) ? I18N.defaults[prevLang][key] : '';
+    var nextVal = (I18N.defaults && I18N.defaults[nextLang]) ? I18N.defaults[nextLang][key] : '';
+    if (el.value === prevVal) el.value = nextVal;
+  }
+
+  /* 2~4단계 동의서의 체크·서명·날짜·보호자 이름을 언어 전환 중에도 그대로 보존 */
+  function snapshotDocs() {
+    var snap = { checks: {}, pads: {}, dates: {}, guardian: state.guardianName || '', other: '' };
+    ['generalAll', 'equipmentAll', 'boatAll', 'eNoRental'].forEach(function (id) {
+      var el = $(id);
+      if (el) snap.checks[id] = el.checked;
+    });
+    ['gClause', 'eClause', 'bClause'].forEach(function (prefix) {
+      for (var i = 0; i < 20; i++) {
+        var cb = $(prefix + i);
+        if (cb) snap.checks[prefix + i] = cb.checked;
+      }
+    });
+    for (var r = 0; r < 8; r++) {
+      var rb = $('rent' + r);
+      if (rb) snap.checks['rent' + r] = rb.checked;
+    }
+    if ($('rentalOther')) snap.other = $('rentalOther').value;
+    ['gDate', 'eDate', 'bDate'].forEach(function (id) {
+      var el = $(id);
+      if (el && el.value) snap.dates[id] = el.value;
+    });
+    Object.keys(state.pads).forEach(function (k) {
+      if (state.pads[k] && state.pads[k].hasInk) snap.pads[k] = state.pads[k].toDataURL();
+    });
+    return snap;
+  }
+
+  function restoreDocs(snap) {
+    if (!snap) return;
+    Object.keys(snap.checks).forEach(function (id) {
+      var el = $(id);
+      if (el) el.checked = !!snap.checks[id];
+    });
+    var other = $('rentalOther');
+    if (other) other.value = snap.other || '';
+    toggleRentalOther();
+    ['gDate', 'eDate', 'bDate'].forEach(function (id) {
+      var el = $(id);
+      if (el && snap.dates[id]) el.value = snap.dates[id];
+    });
+    state.guardianName = snap.guardian || '';
+    Array.prototype.forEach.call(document.querySelectorAll('.guardian-name-input'), function (el) {
+      el.value = state.guardianName;
+    });
+    Object.keys(snap.pads).forEach(function (k) {
+      var pad = state.pads[k];
+      if (pad) pad.load(snap.pads[k]);
+    });
+  }
+
+  function rebuildDocs(snap) {
+    ['generalBody', 'equipmentBody', 'boatBody'].forEach(function (id) {
+      var el = $(id);
+      if (el) el.textContent = '';
+    });
+    state.pads = {};
+    state.built = { 2: false, 3: false, 4: false };
+    buildGeneralStep();
+    buildEquipmentStep();
+    buildBoatStep();
+    restoreDocs(snap);
+    updateEquipmentMode();
+    refreshReuseButtons();
+    syncIdentityFills();
+  }
+
+  function setLang(next) {
+    next = (next === 'en') ? 'en' : 'ko';
+    if (next === LANG) return;
+    if (state.submitting) return;
+    var prev = LANG;
+    var hadDocs = !!(state.built[2] || state.built[3] || state.built[4]);
+    var snap = hadDocs ? snapshotDocs() : null;
+
+    LANG = next;
+    refreshLangConstants();
+    applyStaticI18n();
+    updateLangSwitch();
+    updateUrlLang();
+
+    swapLangDefault('boatName', prev, LANG);
+    swapLangDefault('captainName', prev, LANG);
+    if ($('boatName')) $('boatName').placeholder = t('ph.boatName');
+    if ($('captainName')) $('captainName').placeholder = t('ph.captainName');
+
+    clearAllErrors();
+    clearStepError(2); clearStepError(3); clearStepError(4);
+    hideSubmitError();
+
+    rebuildDocs(snap);
+    updateMinorState();
+    updateEquipmentMode();
+    updateStepper();
+    refreshReuseButtons();
+    syncIdentityFills();
+    refreshDateInput($('gDate'));
+    refreshDateInput($('eDate'));
+    refreshDateInput($('bDate'));
+
+    if (state.result) {
+      renderResultTexts(state.result);
+      renderResultDocs(state.result);
+      renderSummary(state.result);
+      renderPrintSheet(state.result);
+      renderPrintDocs(state.result);
+    }
+  }
+
+  /* ═══════════════════════════════════════════════════════════════
      Event wiring
      ═══════════════════════════════════════════════════════════════ */
   function init() {
+    refreshLangConstants();
+    applyStaticI18n();
+    updateLangSwitch();
+    applyDefaultInputs();
+
     els.demoBanner.hidden = IS_LIVE;
 
     try {
@@ -2096,7 +2357,7 @@
       var input = $(id);
       input.addEventListener('input', function () {
         var before = input.value;
-        var after = formatPhone(before);
+        var after = (LANG === 'en') ? formatPhoneEn(before) : formatPhone(before);
         if (after !== before) input.value = after;
         if (input.getAttribute('aria-invalid') === 'true' && !validateOne(id)) clearFieldError(id);
       });
@@ -2132,9 +2393,16 @@
     });
 
     /* 이름·이메일·자격·투어 정보 → 동의서 빈칸 자동 연동 */
-    ['nameKo', 'email', 'certOrg', 'certLevel', 'certNumber', 'diveStartYear', 'diveCount', 'diveMaxDepth', 'tourDate', 'boatName', 'captainName'].forEach(function (id) {
+    ['nameKo', 'nameEn', 'email', 'certOrg', 'certLevel', 'certNumber', 'diveStartYear', 'diveCount', 'diveMaxDepth', 'tourDate', 'boatName', 'captainName'].forEach(function (id) {
       var input = $(id);
       if (input) input.addEventListener('input', function () { syncIdentityFills(); });
+    });
+
+    /* 언어 전환 (KO | EN) */
+    Array.prototype.forEach.call(document.querySelectorAll('.lang-btn'), function (btn) {
+      btn.addEventListener('click', function () {
+        setLang(btn.getAttribute('data-lang'));
+      });
     });
 
     /* 생년월일 → 미성년자 보호자 칸 */
@@ -2167,9 +2435,9 @@
 
     /* 2단계 서명 불러오기 (이벤트 위임) */
     document.addEventListener('click', function (e) {
-      var t = e.target;
-      if (!t || !t.closest) return;
-      var reuse = t.closest('button[data-reuse-from]');
+      var clickEl = e.target;
+      if (!clickEl || !clickEl.closest) return;
+      var reuse = clickEl.closest('button[data-reuse-from]');
       if (reuse) {
         var srcKey = reuse.getAttribute('data-reuse-from');
         var src = state.pads[srcKey];
@@ -2182,7 +2450,7 @@
               var st = card.querySelector('.pad-state');
               var isGuardian = /:guardian$/.test(targetKey);
               if (st) {
-                st.textContent = isGuardian ? '2단계 보호자 서명을 불러왔습니다' : '2단계 서명을 불러왔습니다';
+                st.textContent = isGuardian ? t('sign.reusedGuardian') : t('sign.reused');
                 st.classList.add('is-signed');
               }
               setPadError(targetKey, '');

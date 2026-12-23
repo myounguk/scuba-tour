@@ -1,10 +1,19 @@
-# SCUBA 투어 책임동의서 3종 — 스쿠버홀릭 제주 (v1.0)
+# SCUBA 투어 책임동의서 3종 — 스쿠버홀릭 제주 (v1.1)
 
 스쿠버홀릭 제주 **다이빙 투어 참가용 책임동의서 3종 전자서명 패키지** 웹앱입니다.
 정적 웹앱(GitHub Pages)이며, 제출 내용은 운영자의 **비공개 Google 스프레드시트**와 **소유자 전용 Google Drive 폴더**에만 저장됩니다.
 
 - 배포 주소: <https://myounguk.github.io/scuba-tour/>
+- 영문 바로가기: <https://myounguk.github.io/scuba-tour/?lang=en>
 - 이 저장소에는 **시트 ID·폴더 ID·키·참가자 개인정보가 전혀 들어 있지 않습니다.**
+
+## 한국어 | EN 전환 (v1.1)
+
+- 헤더 우측 상단의 **`KO | EN`** 세그먼트 토글로 화면·검증 메시지·동의서 3종·결과 화면·A4 인쇄 시트까지 한국어 ↔ English로 바로 바뀝니다.
+- 주소 끝에 **`?lang=en`** 을 붙여 열면 첫 화면부터 영문으로 시작합니다. (토글을 누르면 주소의 `?lang` 도 함께 바뀝니다. `localStorage` 미사용 — 언어를 기기에 저장하지 않습니다.)
+- 영문 모드 기본 표기: 강사 `Myounguk Lee` · 센터 `SCUBAHOLIC Jeju` · 선박 `The Tara` · 선장 `Seongil Kim` (선박명·선장은 사용자가 직접 수정하면 그 값이 그대로 반영됩니다.)
+- **전송 JSON 키·형식과 Google 시트 4개 탭 구조는 한국어판과 완전히 동일합니다.** 영문으로 제출해도 같은 시트에 같은 형식으로 누적 저장됩니다. (표시값만 영문: 강사·센터명, 선박·선장 기본값, 대여 품목 이름)
+- 영문 모드에서는 해외 전화번호(`+82 10-1234-5678`, `+1 415 555 2671` 등, 숫자 7~15자리)를 그대로 입력할 수 있습니다.
 
 ## 원본 Google Forms 3종 → 웹앱
 
@@ -55,8 +64,9 @@ Apps Script 편집기에 `apps-script/Code.gs` (v1.0.0)를 붙여넣고 **웹 �
 | --- | --- |
 | `index.html` | 4단계 위저드 화면 + 결과 화면 + A4 인쇄용 접수 확인서·동의서 3종 |
 | `style.css` | 오션 네이비/딥 블루 디자인, 모바일(iPhone Safari 390px) 우선, iPad 1000px 2열, `@media print` A4 |
-| `app.js` | 위저드 단계 검증, 전자서명 캔버스, 서명 불러오기, 미성년자 판정, 장비 대여 토글, 시트 전송 |
-| `consents-data.js` | 원본 Google Forms 3종에서 옮긴 동의서 조항 원문 데이터 (`{name}` 등 토큰 포함) |
+| `app.js` | 위저드 단계 검증, 전자서명 캔버스, 서명 불러오기, 미성년자 판정, 장비 대여 토글, 시트 전송, 언어 전환 |
+| `consents-data.js` | 원본 Google Forms 3종에서 옮긴 **한국어** 동의서 조항 원문 데이터 (`{name}` 등 토큰 포함) |
+| `i18n.js` | **한국어/영어 화면 문구 사전** + **영문 동의서 3종**(일반 15 · 장비 9 · 선박 4조항) + 영문 기본 표기 |
 | `config.js` | Apps Script 웹 앱 URL 설정 (빈 값 = 데모 모드) |
 | `manifest.json`, `icon-192.png`, `icon-512.png`, `apple-touch-icon.png`, `favicon.png`, `icon.svg` | 홈 화면에 추가(PWA)용 — 오션 네이비 `#0a3149` + 체크·파도 아이콘 |
 | `apps-script/Code.gs` | Google Apps Script v1.0.0 (플레이스홀더 ID) — 4개 탭 + 전자서명 PNG 비공개 저장 |

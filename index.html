@@ -9,14 +9,14 @@
   <meta name="robots" content="noindex, nofollow">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="apple-mobile-web-app-title" content="투어동의서">
+  <meta name="apple-mobile-web-app-title" content="투어동의서" data-i18n-content="meta.appTitle">
   <meta name="format-detection" content="telephone=no">
   <title>SCUBA 투어 책임동의서 (기밀사항) · 스쿠버홀릭 제주</title>
   <link rel="manifest" href="manifest.json?v=1.0">
-  <link rel="icon" type="image/png" sizes="64x64" href="favicon.png?v=1.0">
-  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=1.0">
-  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=1.0">
-  <link rel="stylesheet" href="style.css?v=1.0">
+  <link rel="icon" type="image/png" sizes="64x64" href="favicon.png?v=1.1">
+  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=1.1">
+  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=1.1">
+  <link rel="stylesheet" href="style.css?v=1.1">
 </head>
 <body>
 <div class="app" id="app">
@@ -34,24 +34,30 @@
               <path d="M8 26.5c1.8-1.5 3.6-1.5 5.4 0s3.6 1.5 5.4 0 3.6-1.5 5.4 0" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" opacity=".6"/>
             </svg>
           </span>
-          <span class="brand-name">스쿠버홀릭 제주</span>
+          <span class="brand-name" data-i18n="brand.name">스쿠버홀릭 제주</span>
         </div>
-        <span class="conf-badge">
-          <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">
-            <path d="M4.2 7V5.2a3.8 3.8 0 0 1 7.6 0V7" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
-            <rect x="2.8" y="7" width="10.4" height="7.2" rx="1.8" fill="currentColor"/>
-          </svg>
-          (기밀사항)
-        </span>
+        <div class="topbar-tools">
+          <span class="conf-badge">
+            <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+              <path d="M4.2 7V5.2a3.8 3.8 0 0 1 7.6 0V7" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+              <rect x="2.8" y="7" width="10.4" height="7.2" rx="1.8" fill="currentColor"/>
+            </svg>
+            <span data-i18n="badge.confidential">(기밀사항)</span>
+          </span>
+          <div class="lang-switch" role="group" aria-label="언어 선택" data-i18n-aria-label="lang.aria">
+            <button type="button" class="lang-btn is-active" data-lang="ko" lang="ko" aria-pressed="true">KO</button>
+            <button type="button" class="lang-btn" data-lang="en" lang="en" aria-pressed="false">EN</button>
+          </div>
+        </div>
       </div>
       <p class="header-kicker">SCUBAHOLIC JEJU · DIVE TOUR</p>
-      <h1 class="header-title">SCUBA 투어 책임동의서</h1>
-      <p class="header-sub">투어 참가 정보와 SCUBA 일반 면책·장비 대여·선박 책임 면제 동의서 3종을<br>한 번에 작성하고 서명까지 제출합니다.</p>
-      <ul class="header-chips" aria-label="양식 안내">
-        <li>4단계</li>
-        <li>동의서 3종 포함</li>
-        <li>약 5분</li>
-        <li>비공개 시트 보관</li>
+      <h1 class="header-title" data-i18n="header.title">SCUBA 투어 책임동의서</h1>
+      <p class="header-sub" data-i18n="header.sub" data-i18n-html>투어 참가 정보와 SCUBA 일반 면책·장비 대여·선박 책임 면제 동의서 3종을<br>한 번에 작성하고 서명까지 제출합니다.</p>
+      <ul class="header-chips" aria-label="양식 안내" data-i18n-aria-label="header.chipsAria">
+        <li data-i18n="header.chip1">4단계</li>
+        <li data-i18n="header.chip2">동의서 3종 포함</li>
+        <li data-i18n="header.chip3">약 5분</li>
+        <li data-i18n="header.chip4">비공개 시트 보관</li>
       </ul>
     </div>
   </header>
@@ -63,7 +69,7 @@
       <span class="notice-icon" aria-hidden="true">
         <svg viewBox="0 0 20 20" focusable="false"><circle cx="10" cy="10" r="8.4" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10 9v4.6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="10" cy="6.4" r="1" fill="currentColor"/></svg>
       </span>
-      <div>
+      <div data-i18n="demo.banner" data-i18n-html>
         <strong>미리보기(데모) 모드</strong> — 아직 Google 시트 연동 전입니다.
         제출하면 서버로 전송되지 않고, 이 화면에서 제출 요약·JSON·A4 인쇄(PDF)로만 확인할 수 있습니다.
       </div>
@@ -73,30 +79,30 @@
     <form class="form" id="tourForm" novalidate autocomplete="on">
 
       <!-- 4단계 진행 바 -->
-      <nav class="stepper" id="stepper" aria-label="제출 단계">
+      <nav class="stepper" id="stepper" aria-label="제출 단계" data-i18n-aria-label="stepper.aria">
         <ol class="stepper-list">
           <li class="stepper-item is-current" data-step="1">
             <button type="button" class="step-btn" data-goto="1" aria-current="step">
               <span class="step-dot"><span class="step-num">1</span></span>
-              <span class="step-label">기본정보</span>
+              <span class="step-label" data-i18n="step.label1">기본정보</span>
             </button>
           </li>
           <li class="stepper-item" data-step="2">
             <button type="button" class="step-btn" data-goto="2" disabled>
               <span class="step-dot"><span class="step-num">2</span></span>
-              <span class="step-label">일반면책</span>
+              <span class="step-label" data-i18n="step.label2">일반면책</span>
             </button>
           </li>
           <li class="stepper-item" data-step="3">
             <button type="button" class="step-btn" data-goto="3" disabled>
               <span class="step-dot"><span class="step-num">3</span></span>
-              <span class="step-label">장비대여</span>
+              <span class="step-label" data-i18n="step.label3">장비대여</span>
             </button>
           </li>
           <li class="stepper-item" data-step="4">
             <button type="button" class="step-btn" data-goto="4" disabled>
               <span class="step-dot"><span class="step-num">4</span></span>
-              <span class="step-label">선박면책</span>
+              <span class="step-label" data-i18n="step.label4">선박면책</span>
             </button>
           </li>
         </ol>
@@ -106,13 +112,13 @@
       <!-- ═══════════ STEP 1 · 기본정보 & 투어 설정 ═══════════ -->
       <section class="step-panel" id="step1" data-step="1" aria-labelledby="step1Title">
         <div class="step-head">
-          <span class="step-kicker">STEP 1 · 참가자 기본정보 &amp; 투어 설정</span>
-          <h2 id="step1Title">참가자 정보 <span class="step-time">약 3분</span></h2>
-          <p>투어 참가 정보와 다이버 자격을 입력합니다. 입력한 내용은 동의서 3종의 빈칸에 자동으로 채워집니다.</p>
+          <span class="step-kicker" data-i18n="s1.kicker">STEP 1 · 참가자 기본정보 &amp; 투어 설정</span>
+          <h2 id="step1Title"><span data-i18n="s1.title">참가자 정보</span> <span class="step-time" data-i18n="s1.time">약 3분</span></h2>
+          <p data-i18n="s1.desc">투어 참가 정보와 다이버 자격을 입력합니다. 입력한 내용은 동의서 3종의 빈칸에 자동으로 채워집니다.</p>
         </div>
 
         <div class="error-summary" id="errorSummary" role="alert" tabindex="-1" hidden>
-          <p class="error-summary-title" id="errorSummaryTitle">확인이 필요한 항목이 있습니다.</p>
+          <p class="error-summary-title" id="errorSummaryTitle" data-i18n="err.summaryTitle">확인이 필요한 항목이 있습니다.</p>
           <ul id="errorSummaryList"></ul>
         </div>
 
@@ -125,30 +131,30 @@
                 <path d="M8.8 12.1l2.2 2.2 4.2-4.4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
               </svg>
             </span>
-            <h2 id="privacyTitle">개인정보 수집·이용 안내</h2>
+            <h2 id="privacyTitle" data-i18n="privacy.title">개인정보 수집·이용 안내</h2>
           </div>
           <dl class="consent-list">
             <div>
-              <dt>수집 항목</dt>
-              <dd>성명(한글·영문), 생년월일, 연락처, 이메일, 비상연락처(성명·관계·전화), 다이버 자격·경력(교육기관·자격등급·자격번호·시작연도·횟수·최대수심), 투어 일자·선박명·선장, 장비 대여 여부·품목, SCUBA 책임동의서 3종의 응답·전자서명</dd>
+              <dt data-i18n="privacy.k1">수집 항목</dt>
+              <dd data-i18n="privacy.v1">성명(한글·영문), 생년월일, 연락처, 이메일, 비상연락처(성명·관계·전화), 다이버 자격·경력(교육기관·자격등급·자격번호·시작연도·횟수·최대수심), 투어 일자·선박명·선장, 장비 대여 여부·품목, SCUBA 책임동의서 3종의 응답·전자서명</dd>
             </div>
             <div>
-              <dt>수집 목적</dt>
-              <dd>다이빙 투어 참가 접수와 안전 관리, SCUBA 일반 면책·장비 대여·선박 책임 면제 동의서 보관, 비상 연락</dd>
+              <dt data-i18n="privacy.k2">수집 목적</dt>
+              <dd data-i18n="privacy.v2">다이빙 투어 참가 접수와 안전 관리, SCUBA 일반 면책·장비 대여·선박 책임 면제 동의서 보관, 비상 연락</dd>
             </div>
             <div>
-              <dt>보유 기간</dt>
-              <dd>수집일로부터 투어 관련 기록 관리 목적이 달성될 때까지 보관하며, 목적 달성 또는 보유 기간 경과 시 지체 없이 파기합니다.</dd>
+              <dt data-i18n="privacy.k3">보유 기간</dt>
+              <dd data-i18n="privacy.v3">수집일로부터 투어 관련 기록 관리 목적이 달성될 때까지 보관하며, 목적 달성 또는 보유 기간 경과 시 지체 없이 파기합니다.</dd>
             </div>
             <div>
-              <dt>보관·파기</dt>
-              <dd>제출 내용은 스쿠버홀릭 제주 계정의 비공개 Google 스프레드시트와 소유자 전용 Drive 폴더에만 저장되며, 이 기기(브라우저)에는 저장되지 않습니다.</dd>
+              <dt data-i18n="privacy.k4">보관·파기</dt>
+              <dd data-i18n="privacy.v4">제출 내용은 스쿠버홀릭 제주 계정의 비공개 Google 스프레드시트와 소유자 전용 Drive 폴더에만 저장되며, 이 기기(브라우저)에는 저장되지 않습니다.</dd>
             </div>
           </dl>
           <label class="check-row" for="privacyConsent">
             <input type="checkbox" id="privacyConsent" name="privacyConsent" required>
             <span class="check-box" aria-hidden="true"></span>
-            <span class="check-text">위 개인정보 수집·이용에 동의합니다. <em>(필수)</em></span>
+            <span class="check-text" data-i18n="privacy.agree" data-i18n-html>위 개인정보 수집·이용에 동의합니다. <em>(필수)</em></span>
           </label>
           <p class="field-error" id="err-privacyConsent" role="alert" hidden></p>
         </section>
@@ -157,41 +163,42 @@
         <section class="card form-grid" aria-labelledby="sec1Title">
           <div class="section-head">
             <span class="section-tag">SECTION 01</span>
-            <h2 id="sec1Title">기본 정보</h2>
+            <h2 id="sec1Title" data-i18n="sec1.title">기본 정보</h2>
           </div>
 
           <div class="field-group" role="group" aria-labelledby="f01-label">
-            <p class="field-label" id="f01-label"><span class="fnum">01</span>성명<span class="req" aria-hidden="true">*</span></p>
+            <p class="field-label" id="f01-label"><span class="fnum">01</span><span data-i18n="f01.label">성명</span><span class="req" aria-hidden="true">*</span></p>
             <div class="field-stack">
               <div class="field">
-                <label class="sub-label" for="nameKo">성명 (한글)</label>
-                <input class="input" type="text" id="nameKo" name="nameKo" placeholder="예: 홍길동" autocomplete="name" maxlength="30" required aria-describedby="err-nameKo">
+                <label class="sub-label" for="nameKo" data-i18n="f01.nameKo">성명 (한글)</label>
+                <input class="input" type="text" id="nameKo" name="nameKo" placeholder="예: 홍길동" data-i18n-placeholder="ph.nameKo" autocomplete="name" maxlength="30" required aria-describedby="err-nameKo">
                 <p class="field-error" id="err-nameKo" role="alert" hidden></p>
               </div>
               <div class="field">
-                <label class="sub-label" for="nameEn">영문 성명</label>
-                <input class="input" type="text" id="nameEn" name="nameEn" placeholder="예: Hong Gil Dong" autocomplete="off" autocapitalize="words" spellcheck="false" maxlength="60" required aria-describedby="err-nameEn">
+                <label class="sub-label" for="nameEn" data-i18n="f01.nameEn">영문 성명</label>
+                <input class="input" type="text" id="nameEn" name="nameEn" placeholder="예: Hong Gil Dong" data-i18n-placeholder="ph.nameEn" autocomplete="off" autocapitalize="words" spellcheck="false" maxlength="60" required aria-describedby="err-nameEn">
                 <p class="field-error" id="err-nameEn" role="alert" hidden></p>
               </div>
             </div>
+            <p class="field-hint field-wide" id="f01-hint" data-i18n="f01.hint" data-i18n-empty-hide hidden></p>
           </div>
 
           <div class="field">
-            <label class="field-label" for="birthDate"><span class="fnum">02</span>생년월일<span class="req" aria-hidden="true">*</span></label>
+            <label class="field-label" for="birthDate"><span class="fnum">02</span><span data-i18n="f02.label">생년월일</span><span class="req" aria-hidden="true">*</span></label>
             <input class="input input-date" type="date" id="birthDate" name="birthDate" autocomplete="bday" required aria-describedby="err-birthDate minorHint">
             <p class="field-hint minor-hint" id="minorHint" hidden></p>
             <p class="field-error" id="err-birthDate" role="alert" hidden></p>
           </div>
 
           <div class="field">
-            <label class="field-label" for="phone"><span class="fnum">03</span>연락처<span class="req" aria-hidden="true">*</span></label>
-            <input class="input" type="tel" id="phone" name="phone" placeholder="010-0000-0000" inputmode="tel" autocomplete="tel" maxlength="13" required aria-describedby="err-phone">
+            <label class="field-label" for="phone"><span class="fnum">03</span><span data-i18n="f03.label">연락처</span><span class="req" aria-hidden="true">*</span></label>
+            <input class="input" type="tel" id="phone" name="phone" placeholder="010-0000-0000" data-i18n-placeholder="ph.phone" inputmode="tel" autocomplete="tel" maxlength="20" required aria-describedby="err-phone">
             <p class="field-error" id="err-phone" role="alert" hidden></p>
           </div>
 
           <div class="field field-wide">
-            <label class="field-label" for="email"><span class="fnum">04</span>이메일<span class="req" aria-hidden="true">*</span></label>
-            <input class="input" type="email" id="email" name="email" placeholder="예: name@example.com" autocomplete="email" autocapitalize="none" spellcheck="false" maxlength="80" required aria-describedby="err-email">
+            <label class="field-label" for="email"><span class="fnum">04</span><span data-i18n="f04.label">이메일</span><span class="req" aria-hidden="true">*</span></label>
+            <input class="input" type="email" id="email" name="email" placeholder="예: name@example.com" data-i18n-placeholder="ph.email" autocomplete="email" autocapitalize="none" spellcheck="false" maxlength="80" required aria-describedby="err-email">
             <p class="field-error" id="err-email" role="alert" hidden></p>
           </div>
         </section>
@@ -200,24 +207,24 @@
         <section class="card form-grid" aria-labelledby="sec2Title">
           <div class="section-head">
             <span class="section-tag">SECTION 02</span>
-            <h2 id="sec2Title">비상연락처</h2>
+            <h2 id="sec2Title" data-i18n="sec2.title">비상연락처</h2>
           </div>
 
           <div class="field">
-            <label class="field-label" for="emergencyName"><span class="fnum">05</span>비상연락처 성명<span class="req" aria-hidden="true">*</span></label>
-            <input class="input" type="text" id="emergencyName" name="emergencyName" placeholder="비상연락할 분의 성명" autocomplete="off" maxlength="30" required aria-describedby="err-emergencyName">
+            <label class="field-label" for="emergencyName"><span class="fnum">05</span><span data-i18n="f05.label">비상연락처 성명</span><span class="req" aria-hidden="true">*</span></label>
+            <input class="input" type="text" id="emergencyName" name="emergencyName" placeholder="비상연락할 분의 성명" data-i18n-placeholder="ph.emergencyName" autocomplete="off" maxlength="30" required aria-describedby="err-emergencyName">
             <p class="field-error" id="err-emergencyName" role="alert" hidden></p>
           </div>
 
           <div class="field">
-            <label class="field-label" for="emergencyRelation"><span class="fnum">06</span>관계<span class="req" aria-hidden="true">*</span></label>
-            <input class="input" type="text" id="emergencyRelation" name="emergencyRelation" placeholder="예: 배우자, 부모, 형제, 친구" autocomplete="off" maxlength="30" required aria-describedby="err-emergencyRelation">
+            <label class="field-label" for="emergencyRelation"><span class="fnum">06</span><span data-i18n="f06.label">관계</span><span class="req" aria-hidden="true">*</span></label>
+            <input class="input" type="text" id="emergencyRelation" name="emergencyRelation" placeholder="예: 배우자, 부모, 형제, 친구" data-i18n-placeholder="ph.emergencyRelation" autocomplete="off" maxlength="30" required aria-describedby="err-emergencyRelation">
             <p class="field-error" id="err-emergencyRelation" role="alert" hidden></p>
           </div>
 
           <div class="field field-wide">
-            <label class="field-label" for="emergencyPhone"><span class="fnum">07</span>비상연락처 전화<span class="req" aria-hidden="true">*</span></label>
-            <input class="input" type="tel" id="emergencyPhone" name="emergencyPhone" placeholder="010-0000-0000" inputmode="tel" autocomplete="off" maxlength="13" required aria-describedby="err-emergencyPhone">
+            <label class="field-label" for="emergencyPhone"><span class="fnum">07</span><span data-i18n="f07.label">비상연락처 전화</span><span class="req" aria-hidden="true">*</span></label>
+            <input class="input" type="tel" id="emergencyPhone" name="emergencyPhone" placeholder="010-0000-0000" data-i18n-placeholder="ph.phone" inputmode="tel" autocomplete="off" maxlength="20" required aria-describedby="err-emergencyPhone">
             <p class="field-error" id="err-emergencyPhone" role="alert" hidden></p>
           </div>
         </section>
@@ -226,101 +233,101 @@
         <section class="card form-grid" aria-labelledby="sec3Title">
           <div class="section-head">
             <span class="section-tag">SECTION 03</span>
-            <h2 id="sec3Title">다이버 자격·경력</h2>
+            <h2 id="sec3Title" data-i18n="sec3.title">다이버 자격·경력</h2>
           </div>
 
           <div class="field">
-            <label class="field-label" for="certOrg"><span class="fnum">08</span>교육기관<span class="req" aria-hidden="true">*</span></label>
-            <input class="input" type="text" id="certOrg" name="certOrg" placeholder="예: PADI, SSI, CMAS" autocomplete="off" maxlength="40" required aria-describedby="err-certOrg">
+            <label class="field-label" for="certOrg"><span class="fnum">08</span><span data-i18n="f08.label">교육기관</span><span class="req" aria-hidden="true">*</span></label>
+            <input class="input" type="text" id="certOrg" name="certOrg" placeholder="예: PADI, SSI, CMAS" data-i18n-placeholder="ph.certOrg" autocomplete="off" maxlength="40" required aria-describedby="err-certOrg">
             <p class="field-error" id="err-certOrg" role="alert" hidden></p>
           </div>
 
           <div class="field">
-            <label class="field-label" for="certLevel"><span class="fnum">09</span>자격등급<span class="req" aria-hidden="true">*</span></label>
-            <input class="input" type="text" id="certLevel" name="certLevel" placeholder="예: Open Water Diver, Advanced Open Water" autocomplete="off" maxlength="60" required aria-describedby="err-certLevel">
+            <label class="field-label" for="certLevel"><span class="fnum">09</span><span data-i18n="f09.label">자격등급</span><span class="req" aria-hidden="true">*</span></label>
+            <input class="input" type="text" id="certLevel" name="certLevel" placeholder="예: Open Water Diver, Advanced Open Water" data-i18n-placeholder="ph.certLevel" autocomplete="off" maxlength="60" required aria-describedby="err-certLevel">
             <p class="field-error" id="err-certLevel" role="alert" hidden></p>
           </div>
 
           <div class="field field-wide">
-            <label class="field-label" for="certNumber"><span class="fnum">10</span>자격번호<span class="req" aria-hidden="true">*</span></label>
-            <input class="input" type="text" id="certNumber" name="certNumber" placeholder="예: 491930 (다이버 자격번호)" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="40" required aria-describedby="err-certNumber">
+            <label class="field-label" for="certNumber"><span class="fnum">10</span><span data-i18n="f10.label">자격번호</span><span class="req" aria-hidden="true">*</span></label>
+            <input class="input" type="text" id="certNumber" name="certNumber" placeholder="예: 491930 (다이버 자격번호)" data-i18n-placeholder="ph.certNumber" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="40" required aria-describedby="err-certNumber">
             <p class="field-error" id="err-certNumber" role="alert" hidden></p>
           </div>
 
           <div class="field">
-            <label class="field-label" for="diveStartYear"><span class="fnum">11</span>다이빙 시작 연도<span class="req" aria-hidden="true">*</span></label>
-            <input class="input" type="number" id="diveStartYear" name="diveStartYear" placeholder="예: 2020" inputmode="numeric" min="1950" max="2030" step="1" required aria-describedby="err-diveStartYear hint-dive">
+            <label class="field-label" for="diveStartYear"><span class="fnum">11</span><span data-i18n="f11.label">다이빙 시작 연도</span><span class="req" aria-hidden="true">*</span></label>
+            <input class="input" type="number" id="diveStartYear" name="diveStartYear" placeholder="예: 2020" data-i18n-placeholder="ph.diveStartYear" inputmode="numeric" min="1950" max="2030" step="1" required aria-describedby="err-diveStartYear hint-dive">
             <p class="field-error" id="err-diveStartYear" role="alert" hidden></p>
           </div>
 
           <div class="field">
-            <label class="field-label" for="diveYears"><span class="fnum">12</span>다이빙 경력 (년)</label>
+            <label class="field-label" for="diveYears"><span class="fnum">12</span><span data-i18n="f12.label">다이빙 경력 (년)</span></label>
             <div class="unit-wrap">
-              <input class="input" type="number" id="diveYears" name="diveYears" placeholder="자동 계산" inputmode="numeric" min="1" max="80" step="1" readonly aria-describedby="hint-dive">
-              <span class="unit" aria-hidden="true">년</span>
+              <input class="input" type="number" id="diveYears" name="diveYears" placeholder="자동 계산" data-i18n-placeholder="ph.diveYears" inputmode="numeric" min="1" max="80" step="1" readonly aria-describedby="hint-dive">
+              <span class="unit" aria-hidden="true" data-i18n="unit.years">년</span>
             </div>
             <p class="field-error" id="err-diveYears" role="alert" hidden></p>
           </div>
 
           <div class="field">
-            <label class="field-label" for="diveCount"><span class="fnum">13</span>총 다이빙 횟수<span class="req" aria-hidden="true">*</span></label>
+            <label class="field-label" for="diveCount"><span class="fnum">13</span><span data-i18n="f13.label">총 다이빙 횟수</span><span class="req" aria-hidden="true">*</span></label>
             <div class="unit-wrap">
-              <input class="input" type="number" id="diveCount" name="diveCount" placeholder="예: 120" inputmode="numeric" min="0" max="20000" step="1" required aria-describedby="err-diveCount hint-dive">
-              <span class="unit" aria-hidden="true">회</span>
+              <input class="input" type="number" id="diveCount" name="diveCount" placeholder="예: 120" data-i18n-placeholder="ph.diveCount" inputmode="numeric" min="0" max="20000" step="1" required aria-describedby="err-diveCount hint-dive">
+              <span class="unit" aria-hidden="true" data-i18n="unit.dives">회</span>
             </div>
             <p class="field-error" id="err-diveCount" role="alert" hidden></p>
           </div>
 
           <div class="field">
-            <label class="field-label" for="diveMaxDepth"><span class="fnum">14</span>최대 수심<span class="req" aria-hidden="true">*</span></label>
+            <label class="field-label" for="diveMaxDepth"><span class="fnum">14</span><span data-i18n="f14.label">최대 수심</span><span class="req" aria-hidden="true">*</span></label>
             <div class="unit-wrap">
-              <input class="input" type="number" id="diveMaxDepth" name="diveMaxDepth" placeholder="예: 30" inputmode="decimal" min="0" max="150" step="0.1" required aria-describedby="err-diveMaxDepth hint-dive">
+              <input class="input" type="number" id="diveMaxDepth" name="diveMaxDepth" placeholder="예: 30" data-i18n-placeholder="ph.diveMaxDepth" inputmode="decimal" min="0" max="150" step="0.1" required aria-describedby="err-diveMaxDepth hint-dive">
               <span class="unit" aria-hidden="true">m</span>
             </div>
             <p class="field-error" id="err-diveMaxDepth" role="alert" hidden></p>
           </div>
 
-          <p class="field-hint field-wide" id="hint-dive">일반 면책 12번 조항의 빈칸(교육기관·자격등급·시작 연도·경력·횟수·최대 수심)에 자동으로 채워집니다. 경력(년)은 시작 연도와 투어 일자로 자동 계산됩니다.</p>
+          <p class="field-hint field-wide" id="hint-dive" data-i18n="hint.dive">일반 면책 12번 조항의 빈칸(교육기관·자격등급·시작 연도·경력·횟수·최대 수심)에 자동으로 채워집니다. 경력(년)은 시작 연도와 투어 일자로 자동 계산됩니다.</p>
         </section>
 
         <!-- SECTION 04 · 투어 설정 -->
         <section class="card form-grid" aria-labelledby="sec4Title">
           <div class="section-head">
             <span class="section-tag">SECTION 04</span>
-            <h2 id="sec4Title">투어 설정</h2>
+            <h2 id="sec4Title" data-i18n="sec4.title">투어 설정</h2>
           </div>
 
           <div class="field">
-            <label class="field-label" for="tourDate"><span class="fnum">15</span>투어 일자<span class="req" aria-hidden="true">*</span></label>
+            <label class="field-label" for="tourDate"><span class="fnum">15</span><span data-i18n="f15.label">투어 일자</span><span class="req" aria-hidden="true">*</span></label>
             <input class="input input-date" type="date" id="tourDate" name="tourDate" required aria-describedby="err-tourDate">
             <p class="field-error" id="err-tourDate" role="alert" hidden></p>
           </div>
 
           <div class="field">
-            <label class="field-label" for="boatName"><span class="fnum">16</span>선박명<span class="req" aria-hidden="true">*</span></label>
-            <input class="input" type="text" id="boatName" name="boatName" value="더타라" placeholder="예: 더타라" autocomplete="off" maxlength="40" required aria-describedby="err-boatName">
+            <label class="field-label" for="boatName"><span class="fnum">16</span><span data-i18n="f16.label">선박명</span><span class="req" aria-hidden="true">*</span></label>
+            <input class="input" type="text" id="boatName" name="boatName" value="더타라" placeholder="예: 더타라" data-i18n-placeholder="ph.boatName" autocomplete="off" maxlength="40" required aria-describedby="err-boatName">
             <p class="field-error" id="err-boatName" role="alert" hidden></p>
           </div>
 
           <div class="field">
-            <label class="field-label" for="captainName"><span class="fnum">17</span>선장<span class="req" aria-hidden="true">*</span></label>
-            <input class="input" type="text" id="captainName" name="captainName" value="김성일" placeholder="예: 김성일" autocomplete="off" maxlength="30" required aria-describedby="err-captainName">
+            <label class="field-label" for="captainName"><span class="fnum">17</span><span data-i18n="f17.label">선장</span><span class="req" aria-hidden="true">*</span></label>
+            <input class="input" type="text" id="captainName" name="captainName" value="김성일" placeholder="예: 김성일" data-i18n-placeholder="ph.captainName" autocomplete="off" maxlength="30" required aria-describedby="err-captainName">
             <p class="field-error" id="err-captainName" role="alert" hidden></p>
           </div>
 
           <fieldset class="field-group radio-group field-wide">
-            <legend class="field-label"><span class="fnum">18</span>장비 대여 여부<span class="req" aria-hidden="true">*</span></legend>
-            <div class="segmented" role="radiogroup" aria-label="장비 대여 여부">
+            <legend class="field-label"><span class="fnum">18</span><span data-i18n="f18.label">장비 대여 여부</span><span class="req" aria-hidden="true">*</span></legend>
+            <div class="segmented" role="radiogroup" aria-label="장비 대여 여부" data-i18n-aria-label="equip.radioAria">
               <label class="seg-option">
                 <input type="radio" name="equipment" id="equip-rental" value="rental" checked>
-                <span>장비 대여 함</span>
+                <span data-i18n="equip.rentalOption">장비 대여 함</span>
               </label>
               <label class="seg-option">
                 <input type="radio" name="equipment" id="equip-personal" value="personal">
-                <span>개인 장비 지참</span>
+                <span data-i18n="equip.personalOption">개인 장비 지참</span>
               </label>
             </div>
-            <p class="field-hint">개인 장비 지참을 고르면 3단계는 「장비 대여 없음 확인」으로 간단히 바뀝니다. 다른 선박·지역 투어도 선박명·선장만 바꿔 바로 쓸 수 있습니다.</p>
+            <p class="field-hint" data-i18n="equip.hint">개인 장비 지참을 고르면 3단계는 「장비 대여 없음 확인」으로 간단히 바뀝니다. 다른 선박·지역 투어도 선박명·선장만 바꿔 바로 쓸 수 있습니다.</p>
             <p class="field-error" id="err-equipment" role="alert" hidden></p>
           </fieldset>
         </section>
@@ -329,9 +336,9 @@
       <!-- ═══════════ STEP 2 · SCUBA 일반 면책 및 위험 고지 ═══════════ -->
       <section class="step-panel" id="step2" data-step="2" aria-labelledby="step2Title" hidden>
         <div class="step-head">
-          <span class="step-kicker">STEP 2 · 책임동의서 1/3</span>
-          <h2 id="step2Title">SCUBA 일반 면책 및 위험 고지 <span class="step-time">15개 조항</span></h2>
-          <p>SCUBA 일반 면책 및 위험 고지(가이드) · 강사 이명욱 · 스쿠버홀릭</p>
+          <span class="step-kicker" data-i18n="s2.kicker">STEP 2 · 책임동의서 1/3</span>
+          <h2 id="step2Title"><span data-i18n="s2.title">SCUBA 일반 면책 및 위험 고지</span> <span class="step-time" data-i18n="s2.time">15개 조항</span></h2>
+          <p data-i18n="s2.desc">SCUBA 일반 면책 및 위험 고지(가이드) · 강사 이명욱 · 스쿠버홀릭</p>
         </div>
         <div class="error-summary step-error" id="step2Error" role="alert" tabindex="-1" hidden>
           <p class="error-summary-title" id="step2ErrorTitle"></p>
@@ -343,8 +350,8 @@
       <!-- ═══════════ STEP 3 · SCUBA 장비 대여 동의서 ═══════════ -->
       <section class="step-panel" id="step3" data-step="3" aria-labelledby="step3Title" hidden>
         <div class="step-head">
-          <span class="step-kicker">STEP 3 · 책임동의서 2/3</span>
-          <h2 id="step3Title">SCUBA 장비 대여 동의서 <span class="step-time">9개 조항</span></h2>
+          <span class="step-kicker" data-i18n="s3.kicker">STEP 3 · 책임동의서 2/3</span>
+          <h2 id="step3Title"><span data-i18n="s3.title">SCUBA 장비 대여 동의서</span> <span class="step-time" data-i18n="s3.time">9개 조항</span></h2>
           <p id="step3Lead">장비 대여 동의서·면책 및 위험 가정 인식 동의서 — 1단계의 장비 대여 여부에 따라 내용이 바뀝니다.</p>
         </div>
         <div class="error-summary step-error" id="step3Error" role="alert" tabindex="-1" hidden>
@@ -357,9 +364,9 @@
       <!-- ═══════════ STEP 4 · SCUBA 선박 여행 책임 면제 ═══════════ -->
       <section class="step-panel" id="step4" data-step="4" aria-labelledby="step4Title" hidden>
         <div class="step-head">
-          <span class="step-kicker">STEP 4 · 책임동의서 3/3</span>
-          <h2 id="step4Title">SCUBA 선박 여행 책임 면제 <span class="step-time">4개 조항</span></h2>
-          <p>SCUBA 선박 여행 및 스쿠버 다이빙에서의 자발적인 책임 면제, 기권 및 위험 가정 동의서 — 선박명·선장 자동 입력</p>
+          <span class="step-kicker" data-i18n="s4.kicker">STEP 4 · 책임동의서 3/3</span>
+          <h2 id="step4Title"><span data-i18n="s4.title">SCUBA 선박 여행 책임 면제</span> <span class="step-time" data-i18n="s4.time">4개 조항</span></h2>
+          <p data-i18n="s4.desc">SCUBA 선박 여행 및 스쿠버 다이빙에서의 자발적인 책임 면제, 기권 및 위험 가정 동의서 — 선박명·선장 자동 입력</p>
         </div>
         <div class="error-summary step-error" id="step4Error" role="alert" tabindex="-1" hidden>
           <p class="error-summary-title" id="step4ErrorTitle"></p>
@@ -369,8 +376,8 @@
 
         <!-- 제출 실패 안내 -->
         <div class="notice notice-error" id="submitError" role="alert" hidden tabindex="-1">
-          <strong>전송하지 못했습니다.</strong>
-          <span id="submitErrorText">인터넷 연결을 확인한 뒤 다시 제출해 주세요. 입력한 내용은 이 화면에 그대로 남아 있습니다.</span>
+          <strong data-i18n="submit.errorTitle">전송하지 못했습니다.</strong>
+          <span id="submitErrorText" data-i18n="submit.errorText">인터넷 연결을 확인한 뒤 다시 제출해 주세요. 입력한 내용은 이 화면에 그대로 남아 있습니다.</span>
         </div>
       </section>
 
@@ -378,20 +385,20 @@
       <div class="wizard-nav">
         <button class="btn-outline nav-prev" type="button" id="prevBtn" hidden>
           <svg viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M11.5 4.5L6 10l5.5 5.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
-          이전 단계
+          <span data-i18n="nav.prev">이전 단계</span>
         </button>
         <button class="btn-primary nav-next" type="button" id="nextBtn">
-          다음 단계
+          <span data-i18n="nav.next">다음 단계</span>
           <svg viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M8.5 4.5L14 10l-5.5 5.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
         </button>
         <button class="btn-primary btn-submit" type="submit" id="submitBtn" hidden>
           <span class="btn-spinner" aria-hidden="true" hidden></span>
-          <span class="btn-label" id="submitLabel">동의서 3종 제출하기</span>
+          <span class="btn-label" id="submitLabel" data-i18n="submit.btn">동의서 3종 제출하기</span>
         </button>
       </div>
       <p class="submit-note" id="submitNote">
         <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M4.2 7V5.2a3.8 3.8 0 0 1 7.6 0V7" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><rect x="2.8" y="7" width="10.4" height="7.2" rx="1.8" fill="currentColor"/></svg>
-        제출 내용은 스쿠버홀릭 제주 비공개 시트로만 안전하게 전송됩니다.
+        <span data-i18n="submit.note">제출 내용은 스쿠버홀릭 제주 비공개 시트로만 안전하게 전송됩니다.</span>
       </p>
     </form>
 
@@ -404,57 +411,57 @@
             <path d="M15 24.5l6 6 12-13" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
           </svg>
         </div>
-        <span class="result-mode" id="resultMode">시트 전송 완료</span>
-        <h2 id="resultTitle">제출이 완료되었습니다</h2>
+        <span class="result-mode" id="resultMode" data-i18n="result.liveMode">시트 전송 완료</span>
+        <h2 id="resultTitle" data-i18n="result.liveTitle">제출이 완료되었습니다</h2>
         <p class="result-sub" id="resultSub"></p>
         <dl class="result-meta">
-          <div><dt>접수번호</dt><dd id="resultId">-</dd></div>
-          <div><dt>제출일시</dt><dd id="resultTime">-</dd></div>
+          <div><dt data-i18n="result.refLabel">접수번호</dt><dd id="resultId">-</dd></div>
+          <div><dt data-i18n="result.timeLabel">제출일시</dt><dd id="resultTime">-</dd></div>
         </dl>
       </div>
 
-      <div class="notice notice-info" id="resultNotice" hidden>
+      <div class="notice notice-info" id="resultNotice" hidden data-i18n="result.notice" data-i18n-html>
         <strong>미리보기(데모) 모드입니다.</strong>
         <span>아직 Google 시트에 연결되지 않아 서버로 전송되지 않았습니다. 아래 요약과 JSON·A4 인쇄(PDF)로 제출 내역을 확인할 수 있습니다.</span>
       </div>
 
       <div class="notice notice-warn result-partial" id="resultPartial" role="status" hidden>
-        <strong>동의서 3종 중 일부를 시트에 저장하지 못했습니다.</strong>
+        <strong data-i18n="result.partialTitle">동의서 3종 중 일부를 시트에 저장하지 못했습니다.</strong>
         <span id="resultPartialText"></span>
       </div>
 
       <div class="card summary-card" id="checklistCard">
         <div class="summary-head">
-          <h3>제출 서류 3종</h3>
-          <span class="mask-badge" id="checklistBadge">접수 완료</span>
+          <h3 data-i18n="result.docsTitle">제출 서류 3종</h3>
+          <span class="mask-badge" id="checklistBadge" data-i18n="result.docsBadge">접수 완료</span>
         </div>
         <ul class="doc-checklist" id="docChecklist"></ul>
       </div>
 
       <div class="card summary-card">
         <div class="summary-head">
-          <h3>참가자 · 투어 요약</h3>
-          <span class="mask-badge">민감 정보 가림 표시</span>
+          <h3 data-i18n="result.summaryTitle">참가자 · 투어 요약</h3>
+          <span class="mask-badge" data-i18n="result.maskBadge">민감 정보 가림 표시</span>
         </div>
         <dl class="summary-list" id="summaryList"></dl>
-        <p class="summary-note">화면 요약에서는 개인정보 일부가 가려져 표시됩니다. A4 인쇄 / PDF 저장에는 동의서 원본 내용이 그대로 출력됩니다.</p>
+        <p class="summary-note" data-i18n="result.summaryNote">화면 요약에서는 개인정보 일부가 가려져 표시됩니다. A4 인쇄 / PDF 저장에는 동의서 원본 내용이 그대로 출력됩니다.</p>
       </div>
 
       <div class="result-actions">
-        <button class="btn-primary" type="button" id="newRecordBtn">새 제출 작성</button>
+        <button class="btn-primary" type="button" id="newRecordBtn" data-i18n="result.newBtn">새 제출 작성</button>
         <button class="btn-outline" type="button" id="printBtn">
           <svg viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M6 7V3.5h8V7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><rect x="3" y="7" width="14" height="8" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="6" y="11.5" width="8" height="5" rx="1" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>
-          A4 인쇄 / PDF 저장 (3종 묶음)
+          <span data-i18n="result.printBtn">A4 인쇄 / PDF 저장 (3종 묶음)</span>
         </button>
-        <button class="btn-ghost" type="button" id="downloadJsonBtn">제출 내역 JSON 저장</button>
+        <button class="btn-ghost" type="button" id="downloadJsonBtn" data-i18n="result.jsonBtn">제출 내역 JSON 저장</button>
       </div>
-      <p class="result-footnote">이 화면을 닫으면 입력한 개인정보는 메모리에서 사라집니다. 이 브라우저에는 저장되지 않습니다.</p>
+      <p class="result-footnote" data-i18n="result.footnote">이 화면을 닫으면 입력한 개인정보는 메모리에서 사라집니다. 이 브라우저에는 저장되지 않습니다.</p>
     </section>
   </main>
 
   <footer class="site-footer">
-    <p class="footer-main">스쿠버홀릭 제주점 · SCUBA 투어 책임동의서 3종</p>
-    <p class="footer-addr">제주 서귀포시 막숙포로 42-4 1층</p>
+    <p class="footer-main" data-i18n="footer.main">스쿠버홀릭 제주점 · SCUBA 투어 책임동의서 3종</p>
+    <p class="footer-addr" data-i18n="footer.addr">제주 서귀포시 막숙포로 42-4 1층</p>
   </footer>
 </div>
 
@@ -462,13 +469,13 @@
 <section class="print-sheet" id="printSheet" aria-hidden="true">
   <header class="ps-head">
     <div class="ps-brand">
-      <p class="ps-brand-top">SCUBAHOLIC JEJU · 스쿠버홀릭 제주</p>
-      <h1>SCUBA 투어 책임동의서 <span class="ps-conf">(기밀사항)</span></h1>
+      <p class="ps-brand-top" data-i18n="ps.brandTop">SCUBAHOLIC JEJU · 스쿠버홀릭 제주</p>
+      <h1><span data-i18n="ps.title">SCUBA 투어 책임동의서</span> <span class="ps-conf" data-i18n="ps.conf">(기밀사항)</span></h1>
     </div>
     <table class="ps-meta">
-      <tr><th>접수번호</th><td id="psId">-</td></tr>
-      <tr><th>제출일시</th><td id="psTime">-</td></tr>
-      <tr><th>구분</th><td id="psMode">-</td></tr>
+      <tr><th data-i18n="ps.metaId">접수번호</th><td id="psId">-</td></tr>
+      <tr><th data-i18n="ps.metaTime">제출일시</th><td id="psTime">-</td></tr>
+      <tr><th data-i18n="ps.metaMode">구분</th><td id="psMode">-</td></tr>
     </table>
   </header>
 
@@ -476,16 +483,17 @@
     <table class="ps-table" id="psTable"></table>
   </div>
 
-  <p class="ps-consent" id="psConsent">개인정보 수집·이용 동의: 동의함</p>
+  <p class="ps-consent" id="psConsent" data-i18n="print.consentInitial">개인정보 수집·이용 동의: 동의함</p>
 
   <!-- 동의서 3종 (인쇄 시 페이지 나눔) -->
   <div class="ps-docs" id="psDocs"></div>
 
-  <footer class="ps-foot">스쿠버홀릭 제주점 · SCUBA 투어 책임동의서 3종 · 제주 서귀포시 막숙포로 42-4 1층</footer>
+  <footer class="ps-foot" data-i18n="ps.foot">스쿠버홀릭 제주점 · SCUBA 투어 책임동의서 3종 · 제주 서귀포시 막숙포로 42-4 1층</footer>
 </section>
 
 <script src="config.js?v=1.0"></script>
-<script src="consents-data.js?v=1.0"></script>
-<script src="app.js?v=1.0"></script>
+<script src="consents-data.js?v=1.1"></script>
+<script src="i18n.js?v=1.1"></script>
+<script src="app.js?v=1.1"></script>
 </body>
 </html>

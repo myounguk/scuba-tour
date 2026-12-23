@@ -2056,3 +2056,94 @@ input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
   .ps-doc-list li { margin: 0.6mm 0; }
   .ps-doc-sign-note { margin: 2mm 0 0; font-size: 8.5pt; color: #33485c; }
 }
+
+/* ═══════════════════════════════════════════════════════════════
+   v1.1 — 한/영 전환 세그먼트 토글 (KO | EN) · 영문 모드 미세 조정
+   ═══════════════════════════════════════════════════════════════ */
+@media screen {
+  .topbar { flex-wrap: wrap; row-gap: 8px; gap: 6px; }
+  .topbar-tools {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-left: auto;
+    flex: none;
+  }
+  .lang-switch {
+    display: inline-flex;
+    align-items: stretch;
+    flex: none;
+    padding: 3px;
+    background: rgba(255, 255, 255, .1);
+    border: 1px solid rgba(255, 255, 255, .24);
+    border-radius: 999px;
+  }
+  .lang-btn {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 44px;
+    min-height: 40px;
+    padding: 0 8px;
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: .04em;
+    line-height: 1;
+    color: rgba(219, 238, 246, .88);
+    background: transparent;
+    border: 0;
+    border-radius: 999px;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: background-color .15s, color .15s;
+  }
+  .lang-btn + .lang-btn::before {
+    content: "";
+    position: absolute;
+    left: 0; top: 24%; bottom: 24%;
+    width: 1px;
+    background: rgba(255, 255, 255, .28);
+  }
+  .lang-btn.is-active {
+    color: #062536;
+    background: #e4f5f9;
+  }
+  .lang-btn.is-active::before,
+  .lang-btn.is-active + .lang-btn::before { display: none; }
+  .lang-btn:focus-visible {
+    outline: 2px solid #bfe8f2;
+    outline-offset: 2px;
+  }
+
+  /* 모바일: KO/EN 모두 한 줄에 들어가도록 배지·브랜드 크기 조정 */
+  .conf-badge { padding: 3px 8px 3px 7px; gap: 4px; font-size: 12px; }
+
+  /* 영문 모드: 헤더가 390px 화면에서도 한 줄에 들어오도록 */
+  html[lang="en"] .brand-name { font-size: 12.5px; letter-spacing: 0; }
+  html[lang="en"] .conf-badge { padding: 2px 7px 2px 5px; gap: 3px; font-size: 10px; letter-spacing: 0; }
+  html[lang="en"] .conf-badge svg { width: 10px; height: 10px; }
+  html[lang="en"] .lang-btn { padding: 0 7px; }
+  html[lang="en"] .step-label { letter-spacing: -.01em; }
+}
+
+@media screen and (min-width: 768px) {
+  .topbar { gap: 10px; }
+  .topbar-tools { gap: 8px; }
+  .lang-btn { min-width: 54px; min-height: 40px; padding: 0 13px; font-size: 13.5px; }
+  .conf-badge { padding: 4px 10px 4px 8px; gap: 5px; font-size: 12.5px; }
+  html[lang="en"] .brand-name { font-size: 15px; letter-spacing: .02em; }
+  html[lang="en"] .conf-badge { padding: 4px 10px 4px 8px; gap: 5px; font-size: 12.5px; letter-spacing: .02em; }
+  html[lang="en"] .conf-badge svg { width: 12px; height: 12px; }
+}
+
+@media print {
+  /* v1.1 · 영문 인쇄: 문장이 길어지므로 표·안내 글자를 살짝 줄여 한국어판과 같은 4쪽 구성 유지 */
+  html[lang="en"] .ps-table th, html[lang="en"] .ps-table td { padding: 1.35mm 2mm; font-size: 8.3pt; line-height: 1.32; }
+  html[lang="en"] .ps-consent { margin-top: 3.2mm; padding: 1.8mm 2.6mm; font-size: 7.7pt; line-height: 1.42; }
+  html[lang="en"] .ps-doc-meta { font-size: 7.8pt; }
+  html[lang="en"] .ps-doc-table th, html[lang="en"] .ps-doc-table td { font-size: 7.3pt; line-height: 1.3; padding: 1mm 1.8mm; }
+  html[lang="en"] .ps-doc-table .qn { width: 14mm; }
+  .ps-sig-row, .ps-sig { break-inside: avoid; page-break-inside: avoid; }
+  .ps-consent { break-inside: avoid; page-break-inside: avoid; }
+}
