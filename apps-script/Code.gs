@@ -447,7 +447,10 @@ function callGeminiCertOcr_(apiKey, mime, b64) {
     generationConfig: {
       temperature: 0,
       responseMimeType: 'application/json',
-      maxOutputTokens: 512
+      maxOutputTokens: 1024,
+      /* 카드 판독은 짧은 추출 작업 — 2.5 Flash 의 내부 사고(thinking)를 꺼서 빠르게,
+         토큰 한도 안에 JSON 이 항상 끝나도록 합니다. */
+      thinkingConfig: { thinkingBudget: 0 }
     }
   };
   var res = UrlFetchApp.fetch(GEMINI_ENDPOINT, {
