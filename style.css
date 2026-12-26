@@ -890,6 +890,103 @@ input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
 /* ───────────── Print sheet (hidden on screen) ───────────── */
 .print-sheet { display: none; }
 
+/* ───────────── v1.2 자격증 사진 카드 ───────────── */
+.cert-photo {
+  margin: 0 0 16px;
+  padding: 13px 13px 14px;
+  background: var(--sea-50);
+  border: 1.5px dashed var(--sea-400);
+  border-radius: 15px;
+}
+.cert-photo-head { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+.cert-photo-icon { flex: none; font-size: 18px; line-height: 1; }
+.cert-photo-title { font-size: 15px; font-weight: 800; line-height: 1.35; color: var(--navy-900); }
+.cert-badge {
+  flex: none;
+  padding: 2px 8px;
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--sea-700);
+  background: var(--sea-100);
+  border-radius: 999px;
+}
+.cert-hint { margin: 6px 0 0; font-size: 12.5px; line-height: 1.5; color: var(--ink-soft); }
+.cert-buttons { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 11px; }
+.cert-buttons .btn-outline {
+  height: auto;
+  min-height: 48px;
+  padding: 6px 8px;
+  gap: 6px;
+  font-size: 14.5px;
+  line-height: 1.25;
+}
+.cert-preview {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  margin-top: 11px;
+  padding: 9px;
+  background: #fff;
+  border: 1px solid var(--sea-200);
+  border-radius: 13px;
+}
+.cert-thumb {
+  flex: none;
+  display: block;
+  width: 88px;
+  height: 62px;
+  object-fit: cover;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: #dfe8ee;
+}
+.cert-meta { flex: 1; min-width: 0; }
+.cert-name {
+  margin: 0;
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1.4;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.cert-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.cert-actions .btn-mini { height: 36px; padding: 0 11px; gap: 4px; }
+.cert-status {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 10px 0 0;
+  padding: 9px 11px;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.45;
+  border-radius: 10px;
+}
+.cert-status.is-loading { color: var(--sea-700); background: var(--sea-100); }
+.cert-status.is-done { color: var(--ok); background: var(--ok-bg); }
+.cert-status.is-fail { color: #7a5a0c; background: #fff4d6; }
+.cert-status.is-info { color: var(--navy-700); background: var(--sea-100); }
+.cert-status.is-error { color: #8d2a20; background: var(--danger-bg); }
+
+/* 자격증 자동 입력 직후 잠깐 강조 */
+.input.is-autofilled {
+  border-color: var(--ok);
+  background: var(--ok-bg);
+  box-shadow: 0 0 0 4px rgba(20, 128, 74, .16);
+}
+
+@media (min-width: 600px) {
+  .cert-photo { padding: 16px 16px 17px; }
+  .cert-photo-title { font-size: 16px; }
+  .cert-hint { font-size: 13px; }
+  .cert-buttons .btn-outline { min-height: 50px; font-size: 15.5px; }
+  .cert-thumb { width: 104px; height: 72px; }
+}
+
+@media print {
+  .cert-photo, .cert-status { display: none !important; }
+}
+
 /* ───────────── Larger screens ───────────── */
 @media (min-width: 600px) {
   .header-inner { padding: 20px 24px 34px; }

@@ -1,10 +1,12 @@
 /* ═══════════════════════════════════════════════════════════════
-   스쿠버홀릭 제주 · SCUBA 투어 책임동의서 3종 (v1.1)
+   스쿠버홀릭 제주 · SCUBA 투어 책임동의서 3종 (v1.2)
    - 4단계 위저드: ① 기본정보 & 투어 설정 → ② 일반 면책 → ③ 장비 대여 → ④ 선박 면책
    - 한국어 | EN 전환 (?lang=en 자동 시작, i18n.js) — localStorage 미사용
+   - v1.2: 다이버 자격증 사진 촬영·첨부 → AI 자동 입력(Apps Script ocrCert) · 사진 보관
+           투어 여러 날 일정(시작일 ~ 종료일)
    - 시트 전송: config.js 의 window.APP_CONFIG.APPS_SCRIPT_URL (비어 있으면 데모 모드)
-   - 제출된 개인정보는 localStorage/sessionStorage 등에 저장하지 않습니다.
-   - 전송 JSON 키·형식은 한국어/영문 모드 완전 동일 (Google 시트 구조 무변경)
+   - 제출된 개인정보·자격증 사진은 localStorage/sessionStorage 등에 저장하지 않습니다.
+   - 전송 JSON 키·형식은 한국어/영문 모드 완전 동일 (Google 시트 구조 동일)
    ═══════════════════════════════════════════════════════════════ */
 (function () {
   'use strict';
@@ -17,9 +19,13 @@
   var CONSENTS_EN = (window.TOUR_CONSENTS_EN && typeof window.TOUR_CONSENTS_EN === 'object') ? window.TOUR_CONSENTS_EN : null;
 
   /* ───────────── Constants ───────────── */
-  var APP_VERSION = '1.1.0';
+  var APP_VERSION = '1.2.0';
   var TOTAL_STEPS = 4;
   var REQUEST_TIMEOUT_MS = 30000;
+  var OCR_TIMEOUT_MS = 20000;          /* 자격증 사진 OCR 요청 제한 시간 */
+  var CERT_MAX_EDGE = 1600;            /* 자격증 사진 긴 변 최대 px */
+  var CERT_JPEG_QUALITY = 0.82;        /* 기본 JPEG 품질 */
+  var CERT_TARGET_BYTES = 800 * 1024;  /* 목표 용량 (800KB 미만) */
   var FORM_NAME = 'SCUBA 투어 책임동의서 + 동의서 3종 (기밀사항)';
 
   var GENERAL_CLAUSE_COUNT = 15;
@@ -94,7 +100,7 @@
     'emergencyName', 'emergencyRelation', 'emergencyPhone',
     'certOrg', 'certLevel', 'certNumber',
     'diveStartYear', 'diveYears', 'diveCount', 'diveMaxDepth',
-    'tourDate', 'boatName', 'captainName', 'privacyConsent'
+    'tourDate', 'tourEndDate', 'boatName', 'captainName', 'privacyConsent'
   ];
 
   var SIMPLE_INPUTS = [
@@ -102,7 +108,7 @@
     'emergencyName', 'emergencyRelation', 'emergencyPhone',
     'certOrg', 'certLevel', 'certNumber',
     'diveStartYear', 'diveCount', 'diveMaxDepth',
-    'tourDate', 'boatName', 'captainName'
+    'tourDate', 'tourEndDate', 'boatName', 'captainName'
   ];
 
   /* 전자서명 캔버스 내부 해상도 (CSS 비율 10:3) */
@@ -366,7 +372,28 @@
     psMode: $('psMode'),
     psTable: $('psTable'),
     psConsent: $('psConsent'),
-    psDocs: $('psDocs')
+    psDocs: $('psDocs'),
+    certBox: $('certPhotoBox'),
+    certCameraInput: $('certCameraInput'),
+    certAlbumInput: $('certAlbumInput'),
+    certPickBtns: $('certPickBtns'),
+    certCameraBtn: $('certCameraBtn'),
+    certAlbumBtn: $('certAlbumBtn'),
+    certPreview: $('certPreview'),
+    certThumb: $('certThumb'),
+    certFileName: $('certFileName'),
+    certReselectBtn: $('certReselectBtn'),
+    certRemoveBtn: $('certRemoveBtn'),
+    certStatus: $('certStatus')
+  };
+
+  /* 자격증 사진 상태 (메모리 전용 · 저장소 사용 안 함) */
+  var certState = {
+    dataUrl: '',      /* 압축된 JPEG data URL — 제출 시 certPhotoJpg 로 전송 */
+    bytes: 0,
+    fileName: '',
+    status: 'none',   /* none | loading | done | fail | demo | error */
+    reqId: 0          /* 사진을 바꾸거나 제거하면 늦게 온 응답을 무시 */
   };
 
   /* ───────────── State (메모리 전용 · 저장소 사용 안 함) ───────────── */
@@ -496,6 +523,15 @@
       if (!validTourDate(v)) return t('err.tourDate.range');
       return '';
     },
+    tourEndDate: function (v) {
+      v = String(v || '').trim();
+      if (!v) return '';  /* 선택 항목 — 비어 있으면 당일 투어 */
+      if (!validDateStr(v)) return t('err.tourEndDate.fmt');
+      if (!validTourDate(v)) return t('err.tourEndDate.range');
+      var start = getValue('tourDate');
+      if (validDateStr(start) && v < start) return t('err.tourEndDate.beforeStart');
+      return '';
+    },
     boatName: function (v) {
       if (!v.trim()) return t('err.boatName.empty');
       return '';
@@ -615,10 +651,28 @@
     input.value = String(Math.max(1, ty - y));
   }
 
+  /* 투어 일정 표시: 당일이면 "YYYY-MM-DD", 여러 날이면 "YYYY-MM-DD ~ YYYY-MM-DD (N일)" (EN: – / N days) */
+  function tourDaysBetween(start, end) {
+    var a = Date.UTC(Number(start.slice(0, 4)), Number(start.slice(5, 7)) - 1, Number(start.slice(8, 10)));
+    var b = Date.UTC(Number(end.slice(0, 4)), Number(end.slice(5, 7)) - 1, Number(end.slice(8, 10)));
+    return Math.round((b - a) / 86400000) + 1;
+  }
+
+  function formatTourDateRange(start, end) {
+    start = String(start || '').trim();
+    end = String(end || '').trim();
+    if (!start) return '';
+    if (!end || end === start || !validDateStr(start) || !validDateStr(end) || end < start) return start;
+    var days = tourDaysBetween(start, end);
+    if (!(days > 1)) return start;
+    return t('tour.range', { start: start, end: end, days: days });
+  }
+
   /* ───────────── Fill tokens → inputs ───────────── */
   function fillValue(key) {
     if (key === 'instructor') return INSTRUCTOR;
     if (key === 'center') return CENTER;
+    if (key === 'tourDate') return formatTourDateRange(getValue('tourDate'), getValue('tourEndDate'));
     if (key === 'name' && LANG === 'en') {
       return String(getValue('nameEn') || getValue('nameKo') || '').trim();
     }
@@ -678,7 +732,7 @@
       name: nameVal, agency: p.certOrg, level: p.certLevel, certNumber: p.certNumber,
       startYear: String(p.diveStartYear), years: String(p.diveYears), dives: String(p.diveCount), maxDepth: String(p.diveMaxDepth),
       instructor: INSTRUCTOR, center: CENTER,
-      tourDate: p.tourDate, boat: p.boatName, captain: p.captainName
+      tourDate: formatTourDateRange(p.tourDate, p.tourEndDate), boat: p.boatName, captain: p.captainName
     };
   }
 
@@ -1502,8 +1556,14 @@
       diveCount: numOrEmpty(getValue('diveCount')),
       diveMaxDepth: numOrEmpty(getValue('diveMaxDepth')),
       tourDate: getValue('tourDate'),
+      tourEndDate: (function () {
+        var s = getValue('tourDate');
+        var e = getValue('tourEndDate');
+        return (e && s && e > s) ? e : '';  /* 당일 투어는 빈 문자열 */
+      })(),
       boatName: getValue('boatName').trim(),
       captainName: getValue('captainName').trim(),
+      certPhotoJpg: certState.dataUrl || '',
       instructor: INSTRUCTOR,
       center: CENTER,
       equipment: equipment,
@@ -1631,6 +1691,252 @@
     });
   }
 
+  /* ═══════════════════════════════════════════════════════════════
+     다이버 자격증 사진 → AI 자동 입력 (v1.2 · 선택)
+     · 사진은 항상 선택 항목 — 없어도 직접 입력하고 제출할 수 있습니다.
+     · 축소·압축한 JPEG data URL 은 메모리에만 두고, 제출 시 certPhotoJpg 로 보냅니다.
+     ═══════════════════════════════════════════════════════════════ */
+  function dataUrlBytes(dataUrl) {
+    var s = String(dataUrl || '');
+    var i = s.indexOf(',');
+    var b64 = i >= 0 ? s.slice(i + 1) : s;
+    var pad = b64.slice(-2) === '==' ? 2 : (b64.slice(-1) === '=' ? 1 : 0);
+    return Math.max(0, Math.floor(b64.length * 3 / 4) - pad);
+  }
+
+  function renderCertUI() {
+    var s = certState;
+    var hasPhoto = !!s.dataUrl;
+    if (els.certPreview) els.certPreview.hidden = !hasPhoto;
+    if (els.certPickBtns) els.certPickBtns.hidden = hasPhoto;
+    if (hasPhoto) {
+      if (els.certThumb && els.certThumb.getAttribute('src') !== s.dataUrl) els.certThumb.src = s.dataUrl;
+      if (els.certFileName) {
+        els.certFileName.textContent = t('cert.fileInfo', {
+          name: s.fileName || 'photo.jpg',
+          size: Math.max(1, Math.round(s.bytes / 1024))
+        });
+      }
+    }
+    var st = els.certStatus;
+    if (!st) return;
+    var map = {
+      loading: ['cert.statusLoading', 'is-loading'],
+      done: ['cert.statusDone', 'is-done'],
+      fail: ['cert.statusFail', 'is-fail'],
+      demo: ['cert.statusDemo', 'is-info'],
+      error: ['cert.statusDecodeErr', 'is-error']
+    };
+    var m = map[s.status];
+    if (!m) {
+      st.hidden = true;
+      st.textContent = '';
+      st.className = 'cert-status';
+      return;
+    }
+    st.textContent = t(m[0]);
+    st.className = 'cert-status ' + m[1];
+    st.hidden = false;
+  }
+
+  function clearCertPhoto(focusPick) {
+    certState.reqId++;
+    certState.dataUrl = '';
+    certState.bytes = 0;
+    certState.fileName = '';
+    certState.status = 'none';
+    if (els.certThumb) els.certThumb.removeAttribute('src');
+    if (els.certCameraInput) els.certCameraInput.value = '';
+    if (els.certAlbumInput) els.certAlbumInput.value = '';
+    renderCertUI();
+    if (focusPick && els.certCameraBtn) {
+      try { els.certCameraBtn.focus({ preventScroll: true }); } catch (e) { /* ignore */ }
+    }
+  }
+
+  function highlightAutofill(input) {
+    if (!input) return;
+    input.classList.add('is-autofilled');
+    if (input.__autofillTimer) clearTimeout(input.__autofillTimer);
+    input.__autofillTimer = setTimeout(function () {
+      input.classList.remove('is-autofilled');
+      input.__autofillTimer = null;
+    }, 3200);
+  }
+
+  /* 원본 사진 → 긴 변 1600px 이하 JPEG(기본 품질 0.82, 800KB 미만 목표)로 축소·압축 */
+  function compressCertImage(file) {
+    return new Promise(function (resolve, reject) {
+      var url = URL.createObjectURL(file);
+      var img = new Image();
+      img.onload = function () {
+        try {
+          var w = img.naturalWidth || img.width;
+          var h0 = img.naturalHeight || img.height;
+          if (!w || !h0) { URL.revokeObjectURL(url); reject(new Error('decode')); return; }
+
+          function encode(longEdge, quality) {
+            var scale = Math.min(1, longEdge / Math.max(w, h0));
+            var cw = Math.max(1, Math.round(w * scale));
+            var ch = Math.max(1, Math.round(h0 * scale));
+            var canvas = document.createElement('canvas');
+            canvas.width = cw;
+            canvas.height = ch;
+            var ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, cw, ch);
+            ctx.drawImage(img, 0, 0, cw, ch);
+            return canvas.toDataURL('image/jpeg', quality);
+          }
+
+          var out = encode(CERT_MAX_EDGE, CERT_JPEG_QUALITY);
+          var tries = [0.74, 0.66, 0.58, 0.52];
+          for (var i = 0; i < tries.length && dataUrlBytes(out) > CERT_TARGET_BYTES; i++) {
+            out = encode(CERT_MAX_EDGE, tries[i]);
+          }
+          /* 그래도 800KB 를 넘으면 한 단계 더 줄입니다. (큰 사진 안전장치) */
+          if (dataUrlBytes(out) > CERT_TARGET_BYTES) out = encode(1280, 0.72);
+          if (dataUrlBytes(out) > CERT_TARGET_BYTES) out = encode(1024, 0.68);
+          URL.revokeObjectURL(url);
+          resolve({ dataUrl: out, bytes: dataUrlBytes(out) });
+        } catch (e) {
+          try { URL.revokeObjectURL(url); } catch (ignore) {}
+          reject(e);
+        }
+      };
+      img.onerror = function () {
+        try { URL.revokeObjectURL(url); } catch (ignore) {}
+        reject(new Error('decode'));
+      };
+      img.src = url;
+    });
+  }
+
+  function postOcrCert(dataUrl) {
+    var controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    var timer = null;
+    if (controller) timer = setTimeout(function () { controller.abort(); }, OCR_TIMEOUT_MS);
+    return fetch(APPS_SCRIPT_URL, {
+      method: 'POST',
+      redirect: 'follow',
+      cache: 'no-store',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ action: 'ocrCert', imageBase64: dataUrl }),
+      signal: controller ? controller.signal : undefined
+    }).then(function (res) {
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      return res.text();
+    }).then(function (text) {
+      try { return JSON.parse(text); } catch (e) { throw new Error('unreadable'); }
+    }).catch(function (err) {
+      if (err && err.name === 'AbortError') throw new Error('timeout');
+      throw err;
+    }).finally(function () {
+      if (timer) clearTimeout(timer);
+    });
+  }
+
+  function cleanOcrText(v, maxLen) {
+    var s = String(v === undefined || v === null ? '' : v).replace(/\s+/g, ' ').trim();
+    if (maxLen && s.length > maxLen) s = s.slice(0, maxLen);
+    return s;
+  }
+  function cleanOcrNameEn(v) {
+    return cleanOcrText(v, 60).replace(/,/g, ' ').replace(/[^A-Za-z .'-]/g, '').replace(/\s+/g, ' ').trim();
+  }
+  function cleanOcrBirth(v) {
+    var m = /^(\d{4})[-./](\d{1,2})[-./](\d{1,2})$/.exec(cleanOcrText(v));
+    if (!m) return '';
+    var mo = Number(m[2]), d = Number(m[3]);
+    if (mo < 1 || mo > 12 || d < 1 || d > 31) return '';
+    return m[1] + '-' + (mo < 10 ? '0' : '') + mo + '-' + (d < 10 ? '0' : '') + d;
+  }
+
+  /* OCR 결과 → 입력칸 채우기. 자격 3항목은 값이 있으면 채우고,
+     영문 성명·생년월일은 비어 있을 때만 채웁니다. (사용자가 입력한 값은 덮어쓰지 않음) */
+  function applyOcrResult(d) {
+    if (!d || typeof d !== 'object') return 0;
+    var accepted = 0;
+
+    function put(id, value) {
+      var el = $(id);
+      if (!el || !value) return false;
+      var v = String(value);
+      if (el.maxLength > 0 && v.length > el.maxLength) v = v.slice(0, el.maxLength);
+      if (el.value !== v) {
+        el.value = v;
+        clearFieldError(id);
+        try { el.dispatchEvent(new Event('input', { bubbles: true })); } catch (e) { /* ignore */ }
+      }
+      highlightAutofill(el);
+      return true;
+    }
+
+    if (put('certOrg', cleanOcrText(d.certOrg, 40))) accepted++;
+    if (put('certLevel', cleanOcrText(d.certLevel, 60))) accepted++;
+    if (put('certNumber', cleanOcrText(String(d.certNumber || '').replace(/[^A-Za-z0-9 -]/g, ''), 40))) accepted++;
+
+    /* 보너스: 비어 있을 때만 */
+    if (!String(getValue('nameEn') || '').trim()) {
+      var ne = cleanOcrNameEn(d.nameEn);
+      if (ne && !validators.nameEn(ne)) put('nameEn', ne);
+    }
+    if (!String(getValue('birthDate') || '').trim()) {
+      var bd = cleanOcrBirth(d.birthDate);
+      if (bd && !validators.birthDate(bd)) put('birthDate', bd);
+    }
+
+    syncIdentityFills();
+    return accepted;
+  }
+
+  function handleCertFile(input) {
+    var file = input && input.files && input.files[0];
+    if (input) input.value = '';  /* 같은 사진을 다시 골라도 change 가 오도록 */
+    if (!file) return;
+    var looksImage = /^image\//.test(file.type || '') || /\.(jpe?g|png|webp|heic|heif)$/i.test(file.name || '');
+    if (!looksImage) {
+      certState.status = 'error';
+      renderCertUI();
+      return;
+    }
+
+    compressCertImage(file).then(function (res) {
+      certState.reqId++;
+      var reqId = certState.reqId;
+      certState.dataUrl = res.dataUrl;
+      certState.bytes = res.bytes;
+      certState.fileName = file.name || 'certificate.jpg';
+
+      if (!IS_LIVE) {
+        certState.status = 'demo';
+        renderCertUI();
+        return;
+      }
+      certState.status = 'loading';
+      renderCertUI();
+
+      postOcrCert(res.dataUrl).then(function (out) {
+        if (reqId !== certState.reqId) return;  /* 그사이 사진을 바꿈·제거함 */
+        if (!out || out.ok !== true || !out.data) {
+          certState.status = 'fail';
+          renderCertUI();
+          return;
+        }
+        var n = applyOcrResult(out.data);
+        certState.status = n > 0 ? 'done' : 'fail';
+        renderCertUI();
+      }).catch(function () {
+        if (reqId !== certState.reqId) return;
+        certState.status = 'fail';
+        renderCertUI();
+      });
+    }).catch(function () {
+      certState.status = 'error';
+      renderCertUI();
+    });
+  }
+
   function handleSubmit(ev) {
     ev.preventDefault();
     if (state.submitting) return;
@@ -1726,7 +2032,7 @@
       [t('sum.06'), maskName(p.emergencyName) + ' (' + p.emergencyRelation + ') · ' + maskPhone(p.emergencyPhone)],
       [t('sum.07'), p.certOrg + ' · ' + p.certLevel + ' · No. ' + maskCertNumber(p.certNumber)],
       [t('sum.08'), t('sum.exp', { sy: p.diveStartYear, y: p.diveYears, c: p.diveCount, d: p.diveMaxDepth })],
-      [t('sum.09'), p.tourDate],
+      [t('sum.09'), formatTourDateRange(p.tourDate, p.tourEndDate)],
       [t('sum.10'), p.boatName + ' / ' + p.captainName],
       [t('sum.11'), equipmentSummaryText(c)]
     ];
@@ -1862,6 +2168,7 @@
     var c = r.consents || {};
     var e = c.equipment || {};
     var minorTxt = p.minor ? t('print.minorSuffix') : '';
+    var tourRange = formatTourDateRange(p.tourDate, p.tourEndDate);
     return [
       {
         title: t('print.sec.participant'),
@@ -1893,7 +2200,7 @@
       {
         title: t('print.sec.tour'),
         rows: [
-          ['13', t('print.tourDate'), p.tourDate],
+          ['13', t('print.tourDate'), tourRange],
           ['14', t('print.boatName'), p.boatName],
           ['15', t('print.captain'), p.captainName],
           ['16', t('print.instructorCenter'), INSTRUCTOR + ' · ' + CENTER],
@@ -2008,6 +2315,7 @@
     var minor = p.minor;
     var minorText = minor ? t('print.minorDocSuffix') : '';
     var vals = newTokenValues(p);
+    var tourRange = formatTourDateRange(p.tourDate, p.tourEndDate);
 
     function sigRow(participantPng, signDate, guardianName, guardianPng, participantLabel) {
       var row = h('div', { class: 'ps-sig-row' });
@@ -2024,7 +2332,7 @@
       sec.appendChild(psDocHead(t('print.eyebrow', { n: '1/3' }), d.docTitle,
         t('print.meta.general', {
           name: name, nameEn: nameEn, birth: birth, minor: minorText,
-          org: p.certOrg, level: p.certLevel, num: p.certNumber, tourDate: p.tourDate,
+          org: p.certOrg, level: p.certLevel, num: p.certNumber, tourDate: tourRange,
           boat: p.boatName, captain: p.captainName, instructor: INSTRUCTOR, center: CENTER,
           signDate: x.signDate || '-'
         })));
@@ -2042,7 +2350,7 @@
       if (x.rental) {
         sec.appendChild(psDocHead(t('print.eyebrow', { n: '2/3' }), d.docTitle,
           t('print.meta.equipment', {
-            name: name, birth: birth, minor: minorText, tourDate: p.tourDate, boat: p.boatName,
+            name: name, birth: birth, minor: minorText, tourDate: tourRange, boat: p.boatName,
             instructor: INSTRUCTOR, center: CENTER, signDate: x.signDate || '-'
           })));
         sec.appendChild(h('p', { class: 'ps-doc-sub', text: t('rental.heading') }));
@@ -2053,14 +2361,14 @@
         sec.appendChild(sigRow(x.signaturePng, x.signDate, x.guardianName, x.guardianSignaturePng, d.sigLabel));
       } else {
         sec.appendChild(psDocHead(t('print.eyebrow', { n: '2/3' }), t('print.personalDocTitle'),
-          t('print.meta.personal', { name: name, birth: birth, minor: minorText, tourDate: p.tourDate, boat: p.boatName })));
+          t('print.meta.personal', { name: name, birth: birth, minor: minorText, tourDate: tourRange, boat: p.boatName })));
         sec.appendChild(h('div', { class: 'ps-confirm-box' },
           h('strong', { text: t('print.personalBoxTitle') }),
           h('p', { text: t('print.personalBoxText') })
         ));
         sec.appendChild(h('p', { class: 'ps-doc-sign-note', text: t('print.personalSignNote', {
           result: x.noRentalConfirm ? t('print.confirmed') : t('print.notConfirmed'),
-          date: p.tourDate || '-'
+          date: tourRange || '-'
         }) }));
       }
       root.appendChild(sec);
@@ -2073,7 +2381,7 @@
       var sec = h('section', { class: 'ps-doc ps-doc-boat' });
       sec.appendChild(psDocHead(t('print.eyebrow', { n: '3/3' }), d.docTitle,
         t('print.meta.boat', {
-          name: name, nameEn: nameEn, birth: birth, minor: minorText, tourDate: p.tourDate,
+          name: name, nameEn: nameEn, birth: birth, minor: minorText, tourDate: tourRange,
           boat: p.boatName, captain: p.captainName, instructor: INSTRUCTOR, signDate: x.signDate || '-'
         })));
       sec.appendChild(h('p', { class: 'ps-doc-notice', text: d.notice }));
@@ -2117,6 +2425,7 @@
     els.form.reset();
     clearAllErrors();
     hideSubmitError();
+    clearCertPhoto();
     state.result = null;
     state.submitting = false;
     state.minor = false;
@@ -2167,11 +2476,12 @@
       else el.textContent = val;
       if (el.hasAttribute('data-i18n-empty-hide')) el.hidden = !val;
     });
-    Array.prototype.forEach.call(document.querySelectorAll('[data-i18n-placeholder],[data-i18n-aria-label],[data-i18n-title],[data-i18n-content]'), function (el) {
+    Array.prototype.forEach.call(document.querySelectorAll('[data-i18n-placeholder],[data-i18n-aria-label],[data-i18n-title],[data-i18n-content],[data-i18n-alt]'), function (el) {
       if (el.hasAttribute('data-i18n-placeholder')) el.setAttribute('placeholder', t(el.getAttribute('data-i18n-placeholder')));
       if (el.hasAttribute('data-i18n-aria-label')) el.setAttribute('aria-label', t(el.getAttribute('data-i18n-aria-label')));
       if (el.hasAttribute('data-i18n-title')) el.setAttribute('title', t(el.getAttribute('data-i18n-title')));
       if (el.hasAttribute('data-i18n-content')) el.setAttribute('content', t(el.getAttribute('data-i18n-content')));
+      if (el.hasAttribute('data-i18n-alt')) el.setAttribute('alt', t(el.getAttribute('data-i18n-alt')));
     });
     document.documentElement.lang = (LANG === 'en') ? 'en' : 'ko';
     document.title = t('doc.title');
@@ -2297,6 +2607,7 @@
     LANG = next;
     refreshLangConstants();
     applyStaticI18n();
+    renderCertUI();
     updateLangSwitch();
     updateUrlLang();
 
@@ -2344,11 +2655,13 @@
       els.birthDate.min = '1900-01-01';
       $('tourDate').value = todaySeoul();
       $('tourDate').min = '2000-01-01';
+      if ($('tourEndDate')) $('tourEndDate').min = '2000-01-01';
     } catch (e) { /* ignore */ }
     try {
       var limit = new Date();
       limit.setFullYear(limit.getFullYear() + 3);
       $('tourDate').max = seoulParts(limit).year + '-' + seoulParts(limit).month + '-' + seoulParts(limit).day;
+      if ($('tourEndDate')) $('tourEndDate').max = $('tourDate').max;
     } catch (e2) { /* ignore */ }
 
     els.form.addEventListener('submit', handleSubmit);
@@ -2384,6 +2697,15 @@
           syncIdentityFills();
           clearFieldError('diveYears');
         }
+        if (id === 'tourDate') {
+          /* 시작일을 바꾸면 종료일 오류 표시도 다시 확인 */
+          var te = $('tourEndDate');
+          if (te && te.getAttribute('aria-invalid') === 'true') {
+            var teMsg = validateOne('tourEndDate');
+            if (teMsg) showFieldError('tourEndDate', teMsg);
+            else clearFieldError('tourEndDate');
+          }
+        }
         if (input.getAttribute('aria-invalid') === 'true' && !validateOne(id)) clearFieldError(id);
       });
     });
@@ -2393,10 +2715,18 @@
     });
 
     /* 이름·이메일·자격·투어 정보 → 동의서 빈칸 자동 연동 */
-    ['nameKo', 'nameEn', 'email', 'certOrg', 'certLevel', 'certNumber', 'diveStartYear', 'diveCount', 'diveMaxDepth', 'tourDate', 'boatName', 'captainName'].forEach(function (id) {
+    ['nameKo', 'nameEn', 'email', 'certOrg', 'certLevel', 'certNumber', 'diveStartYear', 'diveCount', 'diveMaxDepth', 'tourDate', 'tourEndDate', 'boatName', 'captainName'].forEach(function (id) {
       var input = $(id);
       if (input) input.addEventListener('input', function () { syncIdentityFills(); });
     });
+
+    /* 다이버 자격증 사진 촬영 / 첨부 → AI 자동 입력 */
+    if (els.certCameraBtn) els.certCameraBtn.addEventListener('click', function () { els.certCameraInput.click(); });
+    if (els.certAlbumBtn) els.certAlbumBtn.addEventListener('click', function () { els.certAlbumInput.click(); });
+    if (els.certReselectBtn) els.certReselectBtn.addEventListener('click', function () { els.certAlbumInput.click(); });
+    if (els.certRemoveBtn) els.certRemoveBtn.addEventListener('click', function () { clearCertPhoto(true); });
+    if (els.certCameraInput) els.certCameraInput.addEventListener('change', function () { handleCertFile(els.certCameraInput); });
+    if (els.certAlbumInput) els.certAlbumInput.addEventListener('change', function () { handleCertFile(els.certAlbumInput); });
 
     /* 언어 전환 (KO | EN) */
     Array.prototype.forEach.call(document.querySelectorAll('.lang-btn'), function (btn) {
